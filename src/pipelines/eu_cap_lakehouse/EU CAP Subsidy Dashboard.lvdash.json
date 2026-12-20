@@ -1,0 +1,2195 @@
+{
+  "datasets": [
+    {
+      "name": "nonag_top_2024",
+      "displayName": "Biggest non-agricultural schemes by country, 2024",
+      "queryLines": [
+        "SELECT country, rank_by_gross, canonical_intervention_code, intervention_name, ROUND(net_eur/1000000, 1) AS net_eur_m, ROUND(gross_eur/1000000, 1) AS gross_eur_m FROM eu_cap_subsidy.reporting.rv_nonag_schemes WHERE year = 2024 AND rank_by_gross <= 3 ORDER BY country, rank_by_gross"
+      ]
+    },
+    {
+      "name": "funding_long",
+      "displayName": "Agricultural funding sources, EU vs national, by country-year",
+      "queryLines": [
+        "SELECT CONCAT(country, ' ', CAST(year AS STRING)) AS country_year, 'EAGF (EU)' AS source, eagf_eur AS eur FROM eu_cap_subsidy.reporting.rv_funding_source_ag UNION ALL SELECT CONCAT(country, ' ', CAST(year AS STRING)), 'EAFRD (EU)', eafrd_eur FROM eu_cap_subsidy.reporting.rv_funding_source_ag UNION ALL SELECT CONCAT(country, ' ', CAST(year AS STRING)), 'National co-funding', cofunding_eur FROM eu_cap_subsidy.reporting.rv_funding_source_ag"
+      ]
+    },
+    {
+      "name": "funding_nat_2024",
+      "displayName": "National co-funding of agriculture by country, 2024",
+      "queryLines": [
+        "SELECT country, ROUND(cofunding_eur/1000000, 1) AS cofunding_eur_m, national_share_pct, rd_cofinancing_rate_pct, national_share_dev_from_avg_pp, CASE WHEN national_share_dev_from_avg_pp >= 0 THEN 'above three-country average' ELSE 'below three-country average' END AS vs_avg FROM eu_cap_subsidy.reporting.rv_funding_source_ag WHERE year = 2024"
+      ]
+    },
+    {
+      "name": "fund_scheme_ag_2024",
+      "displayName": "National agricultural money by pillar, 2024",
+      "queryLines": [
+        "SELECT country, level_1, ROUND(cofunding_eur/1000000, 1) AS cofunding_eur_m, national_share_pct FROM eu_cap_subsidy.reporting.rv_funding_scheme WHERE year = 2024 AND is_agricultural_support AND cofunding_eur > 0 ORDER BY cofunding_eur DESC"
+      ]
+    },
+    {
+      "name": "wf_de",
+      "displayName": "Germany bridge 2023 to 2024 by pillar",
+      "queryLines": [
+        "WITH y AS (SELECT level_1, eur_prev, eur, eur - eur_prev AS delta FROM eu_cap_subsidy.reporting.rv_yoy_bridge_level1 WHERE country = 'GERMANY') SELECT '0 · 2023 total' AS step, ROUND((SELECT SUM(eur_prev) FROM y)/1000000, 1) AS eur_m UNION ALL SELECT CONCAT(CAST(ROW_NUMBER() OVER (ORDER BY delta DESC) AS STRING), ' · ', level_1), ROUND(delta/1000000, 1) FROM y ORDER BY step"
+      ]
+    },
+    {
+      "name": "wf_es",
+      "displayName": "Spain bridge 2023 to 2024 by pillar",
+      "queryLines": [
+        "WITH y AS (SELECT level_1, eur_prev, eur, eur - eur_prev AS delta FROM eu_cap_subsidy.reporting.rv_yoy_bridge_level1 WHERE country = 'SPAIN') SELECT '0 · 2023 total' AS step, ROUND((SELECT SUM(eur_prev) FROM y)/1000000, 1) AS eur_m UNION ALL SELECT CONCAT(CAST(ROW_NUMBER() OVER (ORDER BY delta DESC) AS STRING), ' · ', level_1), ROUND(delta/1000000, 1) FROM y ORDER BY step"
+      ]
+    },
+    {
+      "name": "wf_ie",
+      "displayName": "Ireland bridge 2023 to 2024 by pillar",
+      "queryLines": [
+        "WITH y AS (SELECT level_1, eur_prev, eur, eur - eur_prev AS delta FROM eu_cap_subsidy.reporting.rv_yoy_bridge_level1 WHERE country = 'IRELAND') SELECT '0 · 2023 total' AS step, ROUND((SELECT SUM(eur_prev) FROM y)/1000000, 1) AS eur_m UNION ALL SELECT CONCAT(CAST(ROW_NUMBER() OVER (ORDER BY delta DESC) AS STRING), ' · ', level_1), ROUND(delta/1000000, 1) FROM y ORDER BY step"
+      ]
+    },
+    {
+      "name": "quarantine",
+      "displayName": "Quarantined rows by country-year and reason",
+      "queryLines": [
+        "SELECT stage, country, year, quarantine_reason, rows_q, ROUND(net_eur/1000000, 1) AS net_eur_m, ROUND(gross_eur/1000000, 1) AS gross_eur_m, zero_rows FROM eu_cap_subsidy.reporting.rv_quarantine_detail"
+      ]
+    },
+    {
+      "name": "reconciliation",
+      "displayName": "Silver to Gold reconciliation",
+      "queryLines": [
+        "SELECT country, year, silver_rows, gold_payments, gold_quar_rows, row_diff, eur_diff, status FROM eu_cap_subsidy.reporting.rv_reconciliation_silver"
+      ]
+    },
+    {
+      "name": "ag_population",
+      "displayName": "Agricultural Gini population vs exclusions, by country-year",
+      "queryLines": [
+        "SELECT country, year, beneficiaries_all, beneficiaries_in_ag_population, beneficiaries_only_nonag, ROUND(only_nonag_net_eur/1000000, 1) AS only_nonag_eur_m, ROUND(ag_negatives_eur/1000000, 1) AS ag_negatives_eur_m, ROUND(nonag_negatives_eur/1000000, 1) AS nonag_negatives_eur_m FROM eu_cap_subsidy.reporting.rv_ag_split ORDER BY country, year"
+      ]
+    },
+    {
+      "name": "totals_2024",
+      "displayName": "Totals 2024 (counters)",
+      "queryLines": [
+        "SELECT SUM(ag_net_eur) AS ag_net_eur, SUM(all_schemes_net_eur) AS all_schemes_net_eur, SUM(ag_beneficiaries) AS ag_beneficiaries, MAX(quar_share_gross_pct) AS max_quar_share_pct FROM eu_cap_subsidy.reporting.rv_kpi_country_year WHERE year = 2024"
+      ]
+    },
+    {
+      "name": "kpi_2024",
+      "displayName": "KPI by country 2024",
+      "queryLines": [
+        "SELECT country, ag_net_eur, all_schemes_net_eur, ag_yoy_net_pct, yoy_net_pct, quar_share_gross_pct, coverage_flag, CASE WHEN ag_yoy_net_pct >= 0 THEN 'growing' ELSE 'declining' END AS trend FROM eu_cap_subsidy.reporting.rv_kpi_country_year WHERE year = 2024"
+      ]
+    },
+    {
+      "name": "ag_by_year",
+      "displayName": "Agricultural net EUR by country-year",
+      "queryLines": [
+        "SELECT country, CAST(year AS STRING) AS yr, ROUND(ag_net_eur/1000000, 1) AS ag_net_eur_m FROM eu_cap_subsidy.reporting.rv_kpi_country_year ORDER BY country, yr"
+      ]
+    },
+    {
+      "name": "bridge_long",
+      "displayName": "All-schemes = agricultural + non-agricultural, by country-year",
+      "queryLines": [
+        "SELECT CONCAT(country, ' ', CAST(year AS STRING)) AS country_year, 'Agricultural support' AS bucket, ROUND(ag_net_eur/1000000, 1) AS eur_m FROM eu_cap_subsidy.reporting.rv_ag_split UNION ALL SELECT CONCAT(country, ' ', CAST(year AS STRING)), 'Non-agricultural', ROUND(nonag_net_eur/1000000, 1) FROM eu_cap_subsidy.reporting.rv_ag_split"
+      ]
+    },
+    {
+      "name": "gini_compare",
+      "displayName": "Gini and concentration: agricultural vs all schemes",
+      "queryLines": [
+        "SELECT a.country, a.year, a.n_beneficiaries, ROUND(a.gini, 3) AS ag_gini, ROUND(b.gini, 3) AS all_schemes_gini, ROUND(a.top_1_pct_share*100, 1) AS ag_top_1_pct, ROUND(a.top_10_pct_share*100, 1) AS ag_top_10_pct, ROUND(b.top_10_pct_share*100, 1) AS all_schemes_top_10_pct, ROUND(a.bottom_50_pct_share*100, 1) AS ag_bottom_50_pct, a.n_excluded AS ag_beneficiaries_excluded FROM eu_cap_subsidy.reporting.rv_gini_country_year_ag a JOIN eu_cap_subsidy.reporting.rv_gini_country_year b USING (country, year, measure, population) WHERE a.measure = 'net_total' AND a.population = 'main'"
+      ]
+    },
+    {
+      "name": "gini_main_2024",
+      "displayName": "Concentration shares by country, agricultural, 2024",
+      "queryLines": [
+        "SELECT country, ROUND(top_10_pct_share*100, 1) AS top_10_pct, ROUND(top_1_pct_share*100, 1) AS top_1_pct, ROUND(bottom_50_pct_share*100, 1) AS bottom_50_pct FROM eu_cap_subsidy.reporting.rv_gini_country_year_ag WHERE measure = 'net_total' AND population = 'main' AND year = 2024"
+      ]
+    },
+    {
+      "name": "lorenz_ag_2024",
+      "displayName": "Lorenz curves, agricultural net, 2024",
+      "queryLines": [
+        "SELECT country, bucket, cum_beneficiary_share, cum_eur_share FROM eu_cap_subsidy.reporting.rv_lorenz_points_ag WHERE measure = 'net_total' AND year = 2024"
+      ]
+    },
+    {
+      "name": "top10_ag_2024",
+      "displayName": "Top 10 agricultural beneficiaries by country, 2024 (anonymous)",
+      "queryLines": [
+        "SELECT country, rnk, label, ROUND(net_eur/1000000, 1) AS net_eur_m, share_of_country_year_ag_net_pct FROM eu_cap_subsidy.reporting.rv_top_beneficiaries_ag WHERE year = 2024 ORDER BY country, rnk"
+      ]
+    },
+    {
+      "name": "l1_ag_2024",
+      "displayName": "Agricultural net EUR by pillar and country, 2024",
+      "queryLines": [
+        "SELECT country, level_1, ROUND(SUM(net_eur)/1000000, 1) AS net_eur_m FROM eu_cap_subsidy.reporting.rv_scheme_mix WHERE year = 2024 AND is_agricultural_support GROUP BY country, level_1"
+      ]
+    },
+    {
+      "name": "l1_all_2024",
+      "displayName": "All-schemes net EUR by pillar, agricultural split, 2024",
+      "queryLines": [
+        "SELECT level_1, CASE WHEN is_agricultural_support THEN 'Agricultural' ELSE 'Non-agricultural' END AS bucket, ROUND(SUM(net_eur)/1000000, 1) AS net_eur_m FROM eu_cap_subsidy.reporting.rv_scheme_mix WHERE year = 2024 GROUP BY level_1, CASE WHEN is_agricultural_support THEN 'Agricultural' ELSE 'Non-agricultural' END"
+      ]
+    },
+    {
+      "name": "legacy_2024",
+      "displayName": "Legacy to current scheme codes, 2024",
+      "queryLines": [
+        "SELECT legacy_code, country, ROUND(legacy_net_eur/1000000, 1) AS legacy_eur_m, replaced_by_code, ROUND(replacement_net_eur/1000000, 1) AS replacement_eur_m, ag_flag_mismatch FROM eu_cap_subsidy.reporting.rv_legacy_transition WHERE year = 2024 ORDER BY legacy_net_eur DESC"
+      ]
+    }
+  ],
+  "pages": [
+    {
+      "name": "page_1",
+      "displayName": "1 · Executive summary",
+      "layout": [
+        {
+          "widget": {
+            "name": "p1_intro",
+            "multilineTextboxSpec": {
+              "lines": [
+                "## EU CAP subsidy dashboard — agricultural support focus\n",
+                "**Spain, Germany, Ireland · 2023–2024 · Gold-layer reporting views, live**\n",
+                "1. **Agricultural schemes delivered €15.17bn in 2024 — 93.5% of the €16.23bn all-schemes total.** Spain received €7.25bn, the largest of the three.\n",
+                "2. **Concentration is highest — and eases slowest — in Spain:** the top 10% of agricultural beneficiaries took 60.6% of 2024 support (Gini 0.741) vs 38.5% in Ireland.\n",
+                "3. **Ireland grew agricultural payments 31.8% in 2024** on national co-funding that reached 14.8% of its agricultural support (RD co-financing rate 35.3%); Germany was flat (+0.7%).\n",
+                "Source: EU CAP transparency-list payments, Gold layer; net EUR; beneficiary identity = normalised name; beneficiary names hidden."
+              ]
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 12,
+            "height": 5
+          }
+        },
+        {
+          "widget": {
+            "name": "c_ag_eur",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "totals_2024",
+                  "fields": [
+                    {
+                      "name": "sum(ag_net_eur)",
+                      "expression": "SUM(`ag_net_eur`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": {
+                  "value": "Agricultural-support net EUR · 2024",
+                  "fields": []
+                },
+                "description": "Agricultural-support net EUR, 2024 (is_agricultural_support = TRUE); all-schemes total shown beside. Source: EU CAP payment data (Spain, Germany, Ireland), Gold layer, 2023–2024; EUR; identity = normalised name; names hidden."
+              },
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "sum(ag_net_eur)",
+                  "format": {
+                    "type": "number-currency",
+                    "currencyCode": "EUR",
+                    "abbreviation": "compact",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 2
+                    }
+                  },
+                  "style": {
+                    "foreground": "#1F3A5F",
+                    "fontWeight": 700
+                  },
+                  "displayName": "Agricultural net EUR 2024"
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 5,
+            "width": 3,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "c_all_eur",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "totals_2024",
+                  "fields": [
+                    {
+                      "name": "sum(all_schemes_net_eur)",
+                      "expression": "SUM(`all_schemes_net_eur`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": {
+                  "value": "All schemes, net EUR · 2024 (comparison)",
+                  "fields": []
+                },
+                "description": "All-schemes net EUR, 2024, including non-agricultural schemes (see pages 1 and 3). Source: EU CAP payment data (Spain, Germany, Ireland), Gold layer, 2023–2024; EUR; identity = normalised name; names hidden."
+              },
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "sum(all_schemes_net_eur)",
+                  "format": {
+                    "type": "number-currency",
+                    "currencyCode": "EUR",
+                    "abbreviation": "compact",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 2
+                    }
+                  },
+                  "displayName": "All-schemes net EUR 2024"
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 3,
+            "y": 5,
+            "width": 3,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "c_ag_benef",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "totals_2024",
+                  "fields": [
+                    {
+                      "name": "sum(ag_beneficiaries)",
+                      "expression": "SUM(`ag_beneficiaries`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": {
+                  "value": "Agricultural beneficiaries · 2024",
+                  "fields": []
+                },
+                "description": "Distinct beneficiaries with agricultural support, 2024. Source: EU CAP payment data (Spain, Germany, Ireland), Gold layer; identity = normalised name; names hidden."
+              },
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "sum(ag_beneficiaries)",
+                  "rowNumber": 0
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 5,
+            "width": 3,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "c_cov",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "totals_2024",
+                  "fields": [
+                    {
+                      "name": "max(max_quar_share_pct)",
+                      "expression": "MAX(`max_quar_share_pct`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": {
+                  "value": "Data coverage — max quarantined share of gross EUR · 2024",
+                  "fields": []
+                },
+                "description": "Max quarantined share of gross EUR across countries, 2024 — 0.0000%, below the 0.5% amber threshold everywhere; IE-2023 quarantined rows are all €0. Source: Gold layer + silver_quarantine."
+              },
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "max(max_quar_share_pct)",
+                  "rowNumber": 0
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 9,
+            "y": 5,
+            "width": 3,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "b_ag_yr",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ag_by_year",
+                  "fields": [
+                    {
+                      "name": "yr",
+                      "expression": "`yr`"
+                    },
+                    {
+                      "name": "sum(ag_net_eur_m)",
+                      "expression": "SUM(`ag_net_eur_m`)"
+                    },
+                    {
+                      "name": "country",
+                      "expression": "`country`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": {
+                  "value": "Spain is the largest recipient of agricultural support — €7.2bn of €15.2bn in 2024",
+                  "fields": []
+                },
+                "description": {
+                  "value": "Agricultural-support net EUR by country and year (€m). Source: EU CAP payment data (Spain, Germany, Ireland), Gold layer; EUR; national disclosure rules and thresholds may differ across countries.",
+                  "fields": []
+                }
+              },
+              "version": 3,
+              "mark": {
+                "layout": "stack"
+              },
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "sum(ag_net_eur_m)",
+                  "displayName": "Agricultural net EUR (€m)",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                },
+                "y": {
+                  "fieldName": "country",
+                  "displayName": "Country",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                },
+                "color": {
+                  "fieldName": "yr",
+                  "displayName": "yr",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 8,
+            "width": 6,
+            "height": 4
+          }
+        },
+        {
+          "widget": {
+            "name": "b_yoy",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "kpi_2024",
+                  "fields": [
+                    {
+                      "name": "country",
+                      "expression": "`country`"
+                    },
+                    {
+                      "name": "sum(ag_yoy_net_pct)",
+                      "expression": "SUM(`ag_yoy_net_pct`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": {
+                  "value": "Ireland's agricultural payments grew 31.8% in 2024; Germany was flat (+0.7%)",
+                  "fields": []
+                },
+                "description": {
+                  "value": "Agricultural-support YoY net change, 2024 vs 2023 (%). All-schemes YoY: Ireland +29.0%, Spain +1.9%, Germany +0.5%. Source: Gold layer; national disclosure rules may differ.",
+                  "fields": []
+                }
+              },
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "sum(ag_yoy_net_pct)",
+                  "displayName": "Agricultural YoY net change (%)",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                },
+                "y": {
+                  "fieldName": "country",
+                  "displayName": "Country",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                },
+                "color": {
+                  "fieldName": "country",
+                  "displayName": "country",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 8,
+            "width": 6,
+            "height": 4
+          }
+        },
+        {
+          "widget": {
+            "name": "b_bridge",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "bridge_long",
+                  "fields": [
+                    {
+                      "name": "bucket",
+                      "expression": "`bucket`"
+                    },
+                    {
+                      "name": "sum(eur_m)",
+                      "expression": "SUM(`eur_m`)"
+                    },
+                    {
+                      "name": "country_year",
+                      "expression": "`country_year`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": {
+                  "value": "Agricultural support is 92–98% of all-scheme payments in every country-year",
+                  "fields": []
+                },
+                "description": {
+                  "value": "Bridge per country-year: all schemes = agricultural support + non-agricultural (net EUR, €m); agricultural share 92–98%. Source: Gold layer; recoveries included (see page 5).",
+                  "fields": []
+                }
+              },
+              "version": 3,
+              "mark": {
+                "layout": "stack"
+              },
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "sum(eur_m)",
+                  "displayName": "Net EUR (€m)",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                },
+                "y": {
+                  "fieldName": "country_year",
+                  "displayName": "Country-year",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                },
+                "color": {
+                  "fieldName": "bucket",
+                  "displayName": "bucket",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 12,
+            "width": 12,
+            "height": 5
+          }
+        }
+      ],
+      "pageType": "PAGE_TYPE_CANVAS",
+      "layoutVersion": "GRID_V1"
+    },
+    {
+      "name": "page_2",
+      "displayName": "2 · Who receives the money",
+      "layout": [
+        {
+          "widget": {
+            "name": "b_shares",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "gini_main_2024",
+                  "fields": [
+                    {
+                      "name": "country",
+                      "expression": "`country`"
+                    },
+                    {
+                      "name": "sum(top_10_pct)",
+                      "expression": "SUM(`top_10_pct`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": {
+                  "value": "The top 10% of Spanish agricultural beneficiaries received 60.6% of 2024 payments — Ireland 38.5%",
+                  "fields": []
+                },
+                "description": {
+                  "value": "Share of 2024 agricultural net payments received by the top 10% of beneficiaries. Gini measures concentration of payments among identified beneficiaries — not farm-income inequality; identity = normalised name (may over/understate concentration). Source: Gold layer; national disclosure rules may differ.",
+                  "fields": []
+                }
+              },
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "sum(top_10_pct)",
+                  "displayName": "Share received by top 10% (%)",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                },
+                "y": {
+                  "fieldName": "country",
+                  "displayName": "Country",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                },
+                "color": {
+                  "fieldName": "country",
+                  "displayName": "country",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 6,
+            "height": 5
+          }
+        },
+        {
+          "widget": {
+            "name": "t_gini",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "gini_compare",
+                  "fields": [
+                    {
+                      "name": "country",
+                      "expression": "`country`"
+                    },
+                    {
+                      "name": "year",
+                      "expression": "`year`"
+                    },
+                    {
+                      "name": "n_beneficiaries",
+                      "expression": "`n_beneficiaries`"
+                    },
+                    {
+                      "name": "ag_gini",
+                      "expression": "`ag_gini`"
+                    },
+                    {
+                      "name": "all_schemes_gini",
+                      "expression": "`all_schemes_gini`"
+                    },
+                    {
+                      "name": "ag_top_1_pct",
+                      "expression": "`ag_top_1_pct`"
+                    },
+                    {
+                      "name": "ag_top_10_pct",
+                      "expression": "`ag_top_10_pct`"
+                    },
+                    {
+                      "name": "all_schemes_top_10_pct",
+                      "expression": "`all_schemes_top_10_pct`"
+                    },
+                    {
+                      "name": "ag_bottom_50_pct",
+                      "expression": "`ag_bottom_50_pct`"
+                    },
+                    {
+                      "name": "ag_beneficiaries_excluded",
+                      "expression": "`ag_beneficiaries_excluded`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": {
+                  "value": "Payment concentration by country-year — agricultural vs all schemes",
+                  "fields": []
+                },
+                "description": "Agricultural vs all-schemes: Gini, top-1%/10% shares, bottom-50% share, population, excluded beneficiaries (net ≤ 0). Concentration among identified beneficiaries, not farm-income inequality; identity = normalised name. Source: Gold layer."
+              },
+              "version": 2,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "country"
+                  },
+                  {
+                    "fieldName": "year"
+                  },
+                  {
+                    "fieldName": "n_beneficiaries"
+                  },
+                  {
+                    "fieldName": "ag_gini"
+                  },
+                  {
+                    "fieldName": "all_schemes_gini"
+                  },
+                  {
+                    "fieldName": "ag_top_1_pct"
+                  },
+                  {
+                    "fieldName": "ag_top_10_pct"
+                  },
+                  {
+                    "fieldName": "all_schemes_top_10_pct"
+                  },
+                  {
+                    "fieldName": "ag_bottom_50_pct"
+                  },
+                  {
+                    "fieldName": "ag_beneficiaries_excluded"
+                  }
+                ]
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 0,
+            "width": 6,
+            "height": 5
+          }
+        },
+        {
+          "widget": {
+            "name": "l_lorenz",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "lorenz_ag_2024",
+                  "fields": [
+                    {
+                      "name": "country",
+                      "expression": "`country`"
+                    },
+                    {
+                      "name": "cum_beneficiary_share",
+                      "expression": "`cum_beneficiary_share`"
+                    },
+                    {
+                      "name": "sum(cum_eur_share)",
+                      "expression": "SUM(`cum_eur_share`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": {
+                  "value": "Spain's agricultural payments are the most concentrated — the bottom 50% of beneficiaries receive 5.1%",
+                  "fields": []
+                },
+                "description": "Lorenz curves of agricultural net payments, 2024: cumulative share of beneficiaries vs cumulative share of payments (equality = diagonal). Concentration among identified beneficiaries, not farm-income inequality; identity = normalised name. Source: Gold layer; national disclosure rules may differ."
+              },
+              "version": 3,
+              "mark": {
+                "colors": [
+                  "#2E86AB",
+                  "#F18F01",
+                  "#1F3A5F"
+                ]
+              },
+              "widgetType": "line",
+              "encodings": {
+                "x": {
+                  "fieldName": "cum_beneficiary_share",
+                  "displayName": "cum_beneficiary_share",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                },
+                "y": {
+                  "fieldName": "sum(cum_eur_share)",
+                  "displayName": "cum_eur_share",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                },
+                "color": {
+                  "fieldName": "country",
+                  "displayName": "country",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 5,
+            "width": 7,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "t_top10",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "top10_ag_2024",
+                  "fields": [
+                    {
+                      "name": "country",
+                      "expression": "`country`"
+                    },
+                    {
+                      "name": "label",
+                      "expression": "`label`"
+                    },
+                    {
+                      "name": "net_eur_m",
+                      "expression": "`net_eur_m`"
+                    },
+                    {
+                      "name": "share_of_country_year_ag_net_pct",
+                      "expression": "`share_of_country_year_ag_net_pct`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": {
+                  "value": "Top 10 agricultural beneficiaries per country · 2024 (anonymised)",
+                  "fields": []
+                },
+                "description": "Top 10 agricultural beneficiaries per country by net payments, 2024 — anonymised by design (names and keys hidden). Identity = normalised name. Source: Gold layer."
+              },
+              "version": 2,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "country"
+                  },
+                  {
+                    "fieldName": "label"
+                  },
+                  {
+                    "fieldName": "net_eur_m"
+                  },
+                  {
+                    "fieldName": "share_of_country_year_ag_net_pct"
+                  }
+                ]
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 7,
+            "y": 5,
+            "width": 5,
+            "height": 6
+          }
+        }
+      ],
+      "pageType": "PAGE_TYPE_CANVAS",
+      "layoutVersion": "GRID_V1"
+    },
+    {
+      "name": "page_3",
+      "displayName": "3 · What is funded",
+      "layout": [
+        {
+          "widget": {
+            "name": "b_l1_ag",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "l1_ag_2024",
+                  "fields": [
+                    {
+                      "name": "country",
+                      "expression": "`country`"
+                    },
+                    {
+                      "name": "sum(net_eur_m)",
+                      "expression": "SUM(`net_eur_m`)"
+                    },
+                    {
+                      "name": "level_1",
+                      "expression": "`level_1`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": {
+                  "value": "Direct income support is the largest agricultural pillar — €4.8bn in Spain, €4.3bn in Germany",
+                  "fields": []
+                },
+                "description": {
+                  "value": "Agricultural-support net EUR by pillar and country, 2024 (€m). Source: EU CAP payment data (Spain, Germany, Ireland), Gold layer; national disclosure rules may differ.",
+                  "fields": []
+                }
+              },
+              "version": 3,
+              "mark": {
+                "colors": [
+                  "#2E86AB",
+                  "#F18F01",
+                  "#1F3A5F"
+                ]
+              },
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "sum(net_eur_m)",
+                  "displayName": "Agricultural net EUR (€m)",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                },
+                "y": {
+                  "fieldName": "level_1",
+                  "displayName": "Pillar (level_1)",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                },
+                "color": {
+                  "fieldName": "country",
+                  "displayName": "country",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 6,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "b_l1_all",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "l1_all_2024",
+                  "fields": [
+                    {
+                      "name": "bucket",
+                      "expression": "`bucket`"
+                    },
+                    {
+                      "name": "sum(net_eur_m)",
+                      "expression": "SUM(`net_eur_m`)"
+                    },
+                    {
+                      "name": "level_1",
+                      "expression": "`level_1`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": {
+                  "value": "Outside agricultural support, funding concentrates in rural development, forestry and technical schemes",
+                  "fields": []
+                },
+                "description": {
+                  "value": "All-schemes net EUR by pillar, agricultural vs non-agricultural split, 2024 (€m) — shows what the agricultural focus excludes. Source: Gold layer.",
+                  "fields": []
+                }
+              },
+              "version": 3,
+              "mark": {
+                "colors": [
+                  "#1F3A5F",
+                  "#8D99AE"
+                ]
+              },
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "sum(net_eur_m)",
+                  "displayName": "Net EUR (€m)",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                },
+                "y": {
+                  "fieldName": "level_1",
+                  "displayName": "Pillar (level_1)",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                },
+                "color": {
+                  "fieldName": "bucket",
+                  "displayName": "bucket",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 0,
+            "width": 6,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "t_nonag",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "nonag_top_2024",
+                  "fields": [
+                    {
+                      "name": "country",
+                      "expression": "`country`"
+                    },
+                    {
+                      "name": "rank_by_gross",
+                      "expression": "`rank_by_gross`"
+                    },
+                    {
+                      "name": "canonical_intervention_code",
+                      "expression": "`canonical_intervention_code`"
+                    },
+                    {
+                      "name": "intervention_name",
+                      "expression": "`intervention_name`"
+                    },
+                    {
+                      "name": "net_eur_m",
+                      "expression": "`net_eur_m`"
+                    },
+                    {
+                      "name": "gross_eur_m",
+                      "expression": "`gross_eur_m`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": {
+                  "value": "LEADER, village renewal and forestry are the biggest excluded non-agricultural schemes",
+                  "fields": []
+                },
+                "description": "Biggest non-agricultural schemes (is_agricultural_support = FALSE), top 3 per country by gross EUR, 2024 — excluded from all agricultural-focus figures. Source: Gold layer."
+              },
+              "version": 2,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "country"
+                  },
+                  {
+                    "fieldName": "rank_by_gross"
+                  },
+                  {
+                    "fieldName": "canonical_intervention_code"
+                  },
+                  {
+                    "fieldName": "intervention_name"
+                  },
+                  {
+                    "fieldName": "net_eur_m"
+                  },
+                  {
+                    "fieldName": "gross_eur_m"
+                  }
+                ]
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 6,
+            "width": 6,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "t_legacy",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "legacy_2024",
+                  "fields": [
+                    {
+                      "name": "legacy_code",
+                      "expression": "`legacy_code`"
+                    },
+                    {
+                      "name": "country",
+                      "expression": "`country`"
+                    },
+                    {
+                      "name": "legacy_eur_m",
+                      "expression": "`legacy_eur_m`"
+                    },
+                    {
+                      "name": "replaced_by_code",
+                      "expression": "`replaced_by_code`"
+                    },
+                    {
+                      "name": "replacement_eur_m",
+                      "expression": "`replacement_eur_m`"
+                    },
+                    {
+                      "name": "ag_flag_mismatch",
+                      "expression": "`ag_flag_mismatch`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": {
+                  "value": "Legacy codes still carry material payments; VI.17 → V.3 flags a classification mismatch",
+                  "fields": []
+                },
+                "description": "Legacy vs replacement scheme codes, net EUR, 2024. Data-quality flag: VI.17 → V.3 agricultural classification differs (legacy FALSE, current TRUE) — flagged, not fixed. Legacy and current codes roll up to the same level_1/level_2. Source: Gold layer."
+              },
+              "version": 2,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "legacy_code"
+                  },
+                  {
+                    "fieldName": "country"
+                  },
+                  {
+                    "fieldName": "legacy_eur_m"
+                  },
+                  {
+                    "fieldName": "replaced_by_code"
+                  },
+                  {
+                    "fieldName": "replacement_eur_m"
+                  },
+                  {
+                    "fieldName": "ag_flag_mismatch"
+                  }
+                ]
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 6,
+            "width": 6,
+            "height": 6
+          }
+        }
+      ],
+      "pageType": "PAGE_TYPE_CANVAS",
+      "layoutVersion": "GRID_V1"
+    },
+    {
+      "name": "page_3b",
+      "displayName": "3B · Who pays",
+      "layout": [
+        {
+          "widget": {
+            "name": "b_funding",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "funding_long",
+                  "fields": [
+                    {
+                      "name": "source",
+                      "expression": "`source`"
+                    },
+                    {
+                      "name": "sum(eur)",
+                      "expression": "SUM(`eur`)"
+                    },
+                    {
+                      "name": "country_year",
+                      "expression": "`country_year`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": {
+                  "value": "EU funds pay 85–100% of agricultural support; Ireland's national share jumped to 14.8% in 2024",
+                  "fields": []
+                },
+                "description": {
+                  "value": "100% stacked: funding-source share of agricultural-support net EUR per country-year; EU share = (EAGF+EAFRD)/total, national share = co-funding/total; shares sum to 100%. Co-funding rides on EAFRD rows (&lt;0.02% sits on zero-EAFRD rows), so the RD co-financing rate is valid. Negatives included. Source: Gold layer; purely national top-ups/state aid outside dataset.",
+                  "fields": []
+                }
+              },
+              "version": 3,
+              "mark": {
+                "colors": [
+                  "#1F3A5F",
+                  "#2E86AB",
+                  "#F18F01"
+                ],
+                "layout": "percent-stack"
+              },
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "sum(eur)",
+                  "displayName": "Agricultural net EUR",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                },
+                "y": {
+                  "fieldName": "country_year",
+                  "displayName": "Country-year",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                },
+                "color": {
+                  "fieldName": "source",
+                  "displayName": "source",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 12,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "b_nat",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "funding_nat_2024",
+                  "fields": [
+                    {
+                      "name": "country",
+                      "expression": "`country`"
+                    },
+                    {
+                      "name": "sum(national_share_pct)",
+                      "expression": "SUM(`national_share_pct`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": {
+                  "value": "National co-funding reached 14.8% of agricultural support in Ireland, 2024",
+                  "fields": []
+                },
+                "description": {
+                  "value": "National co-funding share of agricultural support, 2024 (%); RD co-financing rates: Ireland 35.3%, Spain 31.2%, Germany 14.7%. Absolute national EUR not comparable across country sizes (no per-hectare/per-farm normalisation — no area/farm data). Source: Gold layer.",
+                  "fields": []
+                }
+              },
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "sum(national_share_pct)",
+                  "displayName": "National co-funding share (%)",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                },
+                "y": {
+                  "fieldName": "country",
+                  "displayName": "Country",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                },
+                "color": {
+                  "fieldName": "country",
+                  "displayName": "country",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 6,
+            "width": 4,
+            "height": 5
+          }
+        },
+        {
+          "widget": {
+            "name": "b_dev",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "funding_nat_2024",
+                  "fields": [
+                    {
+                      "name": "country",
+                      "expression": "`country`"
+                    },
+                    {
+                      "name": "sum(national_share_dev_from_avg_pp)",
+                      "expression": "SUM(`national_share_dev_from_avg_pp`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": {
+                  "value": "Ireland sits +6.5pp above the three-country average national share; Germany −4.8pp below",
+                  "fields": []
+                },
+                "description": {
+                  "value": "Diverging measure: deviation of national share from the same-year three-country average (explicit midpoint = 8.3% in 2024, not stretched to the data range). Source: Gold layer.",
+                  "fields": []
+                }
+              },
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "sum(national_share_dev_from_avg_pp)",
+                  "displayName": "Deviation from 3-country average (pp)",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                },
+                "y": {
+                  "fieldName": "country",
+                  "displayName": "Country",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                },
+                "color": {
+                  "fieldName": "country",
+                  "displayName": "country",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 4,
+            "y": 6,
+            "width": 4,
+            "height": 5
+          }
+        },
+        {
+          "widget": {
+            "name": "b_scheme",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "fund_scheme_ag_2024",
+                  "fields": [
+                    {
+                      "name": "level_1",
+                      "expression": "`level_1`"
+                    },
+                    {
+                      "name": "sum(cofunding_eur_m)",
+                      "expression": "SUM(`cofunding_eur_m`)"
+                    },
+                    {
+                      "name": "country",
+                      "expression": "`country`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": {
+                  "value": "National agricultural money funds Rural Development almost exclusively",
+                  "fields": []
+                },
+                "description": {
+                  "value": "National co-funding by pillar, 2024 (€m, agricultural schemes): Rural Development carries nearly all national money; Direct Income Support carries none. Source: Gold layer.",
+                  "fields": []
+                }
+              },
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "sum(cofunding_eur_m)",
+                  "displayName": "National co-funding (€m)",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                },
+                "y": {
+                  "fieldName": "country",
+                  "displayName": "Country",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                },
+                "color": {
+                  "fieldName": "level_1",
+                  "displayName": "level_1",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 8,
+            "y": 6,
+            "width": 4,
+            "height": 5
+          }
+        }
+      ],
+      "pageType": "PAGE_TYPE_CANVAS",
+      "layoutVersion": "GRID_V1"
+    },
+    {
+      "name": "page_4",
+      "displayName": "4 · Change 2023 → 2024",
+      "layout": [
+        {
+          "widget": {
+            "name": "wf_es_w",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "wf_es",
+                  "fields": [
+                    {
+                      "name": "step",
+                      "expression": "`step`"
+                    },
+                    {
+                      "name": "eur_m",
+                      "expression": "`eur_m`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": {
+                  "value": "Spain: net payments rose €147.9m in 2024 — Rural Development (+€149.4m) offset a −€59.1m recovery adjustment",
+                  "fields": []
+                },
+                "description": {
+                  "value": "All-schemes basis; bridge by pillar (level\\_1), 2023 total → pillar deltas → 2024 total. Source: EU CAP payment data (Spain, Germany, Ireland), Gold layer, 2023–2024; EUR. Legacy codes roll up by level\\_1 for like-for-like comparison. Agricultural-focus totals shown separately on pages 1–3B.",
+                  "fields": []
+                }
+              },
+              "total": {
+                "displayValue": "2024 total",
+                "hide": false
+              },
+              "version": 3,
+              "widgetType": "waterfall",
+              "encodings": {
+                "x": {
+                  "fieldName": "step",
+                  "displayName": "Bridge step",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                },
+                "y": {
+                  "fieldName": "eur_m",
+                  "displayName": "Net EUR (€m)",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                },
+                "label": {
+                  "show": true
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 4,
+            "height": 9
+          }
+        },
+        {
+          "widget": {
+            "name": "wf_de_w",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "wf_de",
+                  "fields": [
+                    {
+                      "name": "step",
+                      "expression": "`step`"
+                    },
+                    {
+                      "name": "eur_m",
+                      "expression": "`eur_m`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": {
+                  "value": "Germany: payments flat at +€31.3m — Rural Development (+€226.8m) offset Direct Income declines (−€140.1m)",
+                  "fields": []
+                },
+                "description": {
+                  "value": "All-schemes basis; bridge by pillar (level\\_1), 2023 total → pillar deltas → 2024 total. Source: EU CAP payment data (Spain, Germany, Ireland), Gold layer, 2023–2024; EUR. Legacy codes roll up by level\\_1 for like-for-like comparison. Agricultural-focus totals shown separately on pages 1–3B.",
+                  "fields": []
+                }
+              },
+              "total": {
+                "displayValue": "2024 total",
+                "hide": false
+              },
+              "version": 3,
+              "widgetType": "waterfall",
+              "encodings": {
+                "x": {
+                  "fieldName": "step",
+                  "displayName": "Bridge step",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                },
+                "y": {
+                  "fieldName": "eur_m",
+                  "displayName": "Net EUR (€m)",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                },
+                "label": {
+                  "show": true
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 4,
+            "y": 0,
+            "width": 4,
+            "height": 9
+          }
+        },
+        {
+          "widget": {
+            "name": "wf_ie_w",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "wf_ie",
+                  "fields": [
+                    {
+                      "name": "step",
+                      "expression": "`step`"
+                    },
+                    {
+                      "name": "eur_m",
+                      "expression": "`eur_m`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": {
+                  "value": "Ireland: payments grew +€472.9m in 2024, driven almost entirely by Rural Development (+€486.9m)",
+                  "fields": []
+                },
+                "description": {
+                  "value": "All-schemes basis; bridge by pillar (level\\_1), 2023 total → pillar deltas → 2024 total. Source: EU CAP payment data (Spain, Germany, Ireland), Gold layer, 2023–2024; EUR. Legacy codes roll up by level\\_1 for like-for-like comparison. Agricultural-focus totals shown separately on pages 1–3B.",
+                  "fields": []
+                }
+              },
+              "total": {
+                "displayValue": "2024 total",
+                "hide": false
+              },
+              "version": 3,
+              "widgetType": "waterfall",
+              "encodings": {
+                "x": {
+                  "fieldName": "step",
+                  "displayName": "Bridge step",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                },
+                "y": {
+                  "fieldName": "eur_m",
+                  "displayName": "Net EUR (€m)",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                },
+                "label": {
+                  "show": true
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 8,
+            "y": 0,
+            "width": 4,
+            "height": 9
+          }
+        }
+      ],
+      "pageType": "PAGE_TYPE_CANVAS",
+      "layoutVersion": "GRID_V1"
+    },
+    {
+      "name": "page_5",
+      "displayName": "5 · Data quality & coverage",
+      "layout": [
+        {
+          "widget": {
+            "name": "p5_defs",
+            "multilineTextboxSpec": {
+              "lines": [
+                "## Definitions and caveats\n",
+                "**Agricultural support (ag):** schemes flagged `is_agricultural_support` by the owner — headline totals, Gini, Lorenz, top-N and Who-pays figures use this flag; all-schemes totals always shown beside. The flag is owner-defined and never reclassified here.\n",
+                "**Gini population:** beneficiaries with at least one ag row; `main` population excludes ag negative net rows (shown as exclusions); `floored` variant floors negative net at €0. Only-non-ag beneficiaries (33,472 records, €1.44bn) are excluded from the ag Gini population and listed below.\n",
+                "**Recoveries:** negative fund components exist in both ag and non-ag schemes (footnote F2); II.11 Recoveries (−€37.7m) is non-ag. Quarantined IE-2023 rows are all €0 (125,557 rows). Silver-to-Gold reconciliation is live and 6/6 OK.\n",
+                "**Legacy flag:** SPAIN and GERMANY still report both legacy VI.17 and current V.3 codes in 2024 — values not merged; the pair is flagged where ag flags differ.\n",
+                "Beneficiary names are hidden; identity = normalised name. Municipality counts are not comparable across countries (IE 28 · ES 21,084 · DE 10,648)."
+              ]
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 8,
+            "width": 12,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "t_quar",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "quarantine",
+                  "fields": [
+                    {
+                      "name": "stage",
+                      "expression": "`stage`"
+                    },
+                    {
+                      "name": "country",
+                      "expression": "`country`"
+                    },
+                    {
+                      "name": "year",
+                      "expression": "`year`"
+                    },
+                    {
+                      "name": "quarantine_reason",
+                      "expression": "`quarantine_reason`"
+                    },
+                    {
+                      "name": "rows_q",
+                      "expression": "`rows_q`"
+                    },
+                    {
+                      "name": "net_eur_m",
+                      "expression": "`net_eur_m`"
+                    },
+                    {
+                      "name": "gross_eur_m",
+                      "expression": "`gross_eur_m`"
+                    },
+                    {
+                      "name": "zero_rows",
+                      "expression": "`zero_rows`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": {
+                  "value": "Quarantined rows are value-free — 126,389 rows, €0 gross, no amber coverage flags",
+                  "fields": []
+                },
+                "description": "Quarantined rows by stage, country-year and reason; amber flag if quarantined gross share > 0.5% — none triggered. IE-2023: 125,557 placeholder-beneficiary rows, all €0. Source: Gold fact_subsidy_quarantine (empty — 0 rows) + silver_quarantine."
+              },
+              "version": 2,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "stage"
+                  },
+                  {
+                    "fieldName": "country"
+                  },
+                  {
+                    "fieldName": "year"
+                  },
+                  {
+                    "fieldName": "quarantine_reason"
+                  },
+                  {
+                    "fieldName": "rows_q"
+                  },
+                  {
+                    "fieldName": "net_eur_m"
+                  },
+                  {
+                    "fieldName": "gross_eur_m"
+                  },
+                  {
+                    "fieldName": "zero_rows"
+                  }
+                ]
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 12,
+            "height": 4
+          }
+        },
+        {
+          "widget": {
+            "name": "t_recon",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "reconciliation",
+                  "fields": [
+                    {
+                      "name": "country",
+                      "expression": "`country`"
+                    },
+                    {
+                      "name": "year",
+                      "expression": "`year`"
+                    },
+                    {
+                      "name": "silver_rows",
+                      "expression": "`silver_rows`"
+                    },
+                    {
+                      "name": "gold_payments",
+                      "expression": "`gold_payments`"
+                    },
+                    {
+                      "name": "gold_quar_rows",
+                      "expression": "`gold_quar_rows`"
+                    },
+                    {
+                      "name": "row_diff",
+                      "expression": "`row_diff`"
+                    },
+                    {
+                      "name": "eur_diff",
+                      "expression": "`eur_diff`"
+                    },
+                    {
+                      "name": "status",
+                      "expression": "`status`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": {
+                  "value": "Silver-to-Gold reconciliation passes in all 6 country-years (live view)",
+                  "fields": []
+                },
+                "description": "Live reconciliation: Silver per-country rows and net EUR vs Gold payments + quarantine. OK = row_diff 0 and |eur_diff| ≤ €1; recomputes on refresh. Source: Gold + confirmed Silver country tables."
+              },
+              "version": 2,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "country"
+                  },
+                  {
+                    "fieldName": "year"
+                  },
+                  {
+                    "fieldName": "silver_rows"
+                  },
+                  {
+                    "fieldName": "gold_payments"
+                  },
+                  {
+                    "fieldName": "gold_quar_rows"
+                  },
+                  {
+                    "fieldName": "row_diff"
+                  },
+                  {
+                    "fieldName": "eur_diff"
+                  },
+                  {
+                    "fieldName": "status"
+                  }
+                ]
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 4,
+            "width": 6,
+            "height": 4
+          }
+        },
+        {
+          "widget": {
+            "name": "t_agpop",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ag_population",
+                  "fields": [
+                    {
+                      "name": "country",
+                      "expression": "`country`"
+                    },
+                    {
+                      "name": "year",
+                      "expression": "`year`"
+                    },
+                    {
+                      "name": "beneficiaries_all",
+                      "expression": "`beneficiaries_all`"
+                    },
+                    {
+                      "name": "beneficiaries_in_ag_population",
+                      "expression": "`beneficiaries_in_ag_population`"
+                    },
+                    {
+                      "name": "beneficiaries_only_nonag",
+                      "expression": "`beneficiaries_only_nonag`"
+                    },
+                    {
+                      "name": "only_nonag_eur_m",
+                      "expression": "`only_nonag_eur_m`"
+                    },
+                    {
+                      "name": "ag_negatives_eur_m",
+                      "expression": "`ag_negatives_eur_m`"
+                    },
+                    {
+                      "name": "nonag_negatives_eur_m",
+                      "expression": "`nonag_negatives_eur_m`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": {
+                  "value": "33,472 beneficiaries receive only non-agricultural support and sit outside the Gini population",
+                  "fields": []
+                },
+                "description": "Agricultural totals include recoveries inside agricultural schemes (Spain −€26.1m 2023, −€21.5m 2024); II.11 Recoveries (−€37.7m of negative components) is non-agricultural and excluded. Source: Gold layer."
+              },
+              "version": 2,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "country"
+                  },
+                  {
+                    "fieldName": "year"
+                  },
+                  {
+                    "fieldName": "beneficiaries_all"
+                  },
+                  {
+                    "fieldName": "beneficiaries_in_ag_population"
+                  },
+                  {
+                    "fieldName": "beneficiaries_only_nonag"
+                  },
+                  {
+                    "fieldName": "only_nonag_eur_m"
+                  },
+                  {
+                    "fieldName": "ag_negatives_eur_m"
+                  },
+                  {
+                    "fieldName": "nonag_negatives_eur_m"
+                  }
+                ]
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 4,
+            "width": 6,
+            "height": 4
+          }
+        }
+      ],
+      "pageType": "PAGE_TYPE_CANVAS",
+      "layoutVersion": "GRID_V1"
+    }
+  ],
+  "uiSettings": {
+    "theme": {
+      "visualizationColors": [
+        "#1F3A5F",
+        "#2E86AB",
+        "#F18F01",
+        "#6B9080",
+        "#A23B72",
+        "#8D99AE"
+      ],
+      "widgetHeaderAlignment": "ALIGNMENT_UNSPECIFIED",
+      "visualizationColorMappings": [
+        {
+          "value": "SPAIN",
+          "color": "#1F3A5F"
+        },
+        {
+          "value": "GERMANY",
+          "color": "#2E86AB"
+        },
+        {
+          "value": "IRELAND",
+          "color": "#F18F01"
+        },
+        {
+          "value": "EAGF (EU)",
+          "color": "#1F3A5F"
+        },
+        {
+          "value": "EAFRD (EU)",
+          "color": "#2E86AB"
+        },
+        {
+          "value": "National co-funding",
+          "color": "#F18F01"
+        },
+        {
+          "value": "Agricultural support",
+          "color": "#1F3A5F"
+        },
+        {
+          "value": "Non-agricultural",
+          "color": "#8D99AE"
+        },
+        {
+          "value": "Agricultural",
+          "color": "#1F3A5F"
+        }
+      ]
+    },
+    "applyModeEnabled": false
+  }
+}

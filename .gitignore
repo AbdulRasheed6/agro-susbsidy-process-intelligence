@@ -36,6 +36,7 @@ jars/
 *.csv
 *.tsv
 *.json
+!*.lvdash.json
 *.orc
 # Spark
 spark-warehouse/
