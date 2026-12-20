@@ -6,14 +6,14 @@ services:
       dockerfile: Dockerfile
 
     container_name: notebook-job
-    hostname: spark-test-transform
+    hostname: ${HOST_NAME} #spark-test-transform
     
     env_file:
-      - ./env/.env.transform
+      - ${NOTEBOOK_ENV_FILE} #./env/.env.transform
 
     environment:
-      PIPELINE_STAGE: transform
-      SPARK_DRIVER_HOST: spark-test-transform
+      PIPELINE_STAGE: ${STAGE} #transform
+      SPARK_DRIVER_HOST: ${HOST_NAME} #spark-test-transform
 
 
     command: >
@@ -29,13 +29,13 @@ services:
     volumes:
       - ./notebooks:/opt/spark-app/notebooks
       - ./src:/opt/spark-app/src
-      - ./env/.env.transform:/opt/spark-app/env/.env.transform
+      - ${NOTEBOOK_ENV_FILE}:${ENV_PATH} #/opt/spark-app/env/.env
       - ./data/logs/:/opt/spark-app/data/logs
 
     networks:
       lakehouse-net:
         aliases:
-          - spark-test-transform
+          - ${HOST_NAME} #spark-test-transform
 
 
 networks:

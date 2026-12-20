@@ -13,7 +13,7 @@ from src.utils.metadata_manager import MetadataManager
 import pandas as pd
 from typing import Optional
 from bs4 import BeautifulSoup
-from urllib.parse import urljoin
+from urllib.parse import urljoin, urlparse,unquote
 from src.utils.request_headers import build_headers
 import time
 import random
@@ -22,10 +22,11 @@ logger = get_logger(__name__)
 metadata= MetadataManager()
 MAX_RETRIES=3
 
+"""
 def resolve_uk_download_url(country:str, url: str, year: str) -> str:
-    """
-    Dynamically resolve latest UK DEFRA excel file
-    """
+    
+    #Dynamically resolve latest UK DEFRA excel file
+    
     
     logger.info(f"Resolving UK download  for {year}")
 
@@ -47,7 +48,7 @@ def resolve_uk_download_url(country:str, url: str, year: str) -> str:
         if ( year in href and ( ".xlsx" in href_lower or ".xls" in href_lower)):
             return urljoin(url, href)
     raise ValueError(f" NO UK excel found for {year}")
-
+"""
 
 
 def download_file(country:str, url: str, output_path: str) -> bool:
@@ -108,10 +109,11 @@ def extract_zip_if_needed(file_path: str, extract_dir: str) -> Optional[str]:
     
     return file_path
 
+
 def convert_excel_to_csv(file_path:str):
-    """
-    convert excel file to csv since spark does not support excel files
-    """
+    
+    #convert excel file to csv since spark does not support excel files
+
     base_path= os.path.splitext(file_path)[0]
     csv_path= f"{base_path}.csv"
     logger.info(f"converting excel to csv")
@@ -119,6 +121,7 @@ def convert_excel_to_csv(file_path:str):
     df =pd.read_excel(file_path)
     df.to_csv(csv_path, index=False, encoding='utf-8')
     return csv_path
+
 
 def find_files(directory: str):
     """
@@ -166,17 +169,17 @@ def process_dataset(country:str, year: str, dataset_config: dict, country_config
 
     try:
        
-        if country.upper() == "UK":
-            url= resolve_uk_download_url(
-                country,
-                url, 
-                year 
+        #if country.upper() == "UK":
+        #    url= resolve_uk_download_url(
+        #        country,
+        #        url, 
+        #        year 
                 
-            )
+        #    )
         with tempfile.TemporaryDirectory() as temp_dir:
-
-            remote_filename= url.split("/")[-1]
-            file_ext=os.path.splitext(remote_filename)[1]
+            parsed_url= urlparse(url)
+            remote_filename= Path(unquote(parsed_url.path)).name
+            file_ext=Path(remotew_filename).suffix.lower()
 
             if not file_ext:
                 file_ext= (
@@ -212,9 +215,11 @@ def process_dataset(country:str, year: str, dataset_config: dict, country_config
             # 4. Find files
             if os.path.isdir(result_path):
                 files_path= find_files(result_path)
+                source_root=Path(result_path)
         
             else:
                 files_path= [result_path]
+                source_root=Path(result_path).parent
 
             if not files_path:
                 logger.warning(f" No usable files for {country} {year}")
@@ -224,11 +229,12 @@ def process_dataset(country:str, year: str, dataset_config: dict, country_config
             processed_files= []
             
             for file in files_path:
+                
                 if file.lower().endswith((".xlsx", ".xls")):
                     converted= convert_excel_to_csv(file)
                     processed_files.append(converted)
-                else:
-                   processed_files.append(file)
+                
+                processed_files.append(file)
             
             #5. Upload
             uploaded_count= 0
@@ -237,8 +243,11 @@ def process_dataset(country:str, year: str, dataset_config: dict, country_config
             
 
             for file in processed_files:
-                object_name = f"{country}/{landing_id}/{Path(file).name}"
+                
+                
                 try:
+                    relative_path= Path(file).relative_to(source_root)
+                    object_name= f"{country}/{landing_id}/{relative_path.as_posix()}"
                     minio.upload_file(
                         bucket_name=MINIO_RAW_BUCKET,
                         object_name=object_name,
@@ -300,8 +309,7 @@ def main():
 
         # skip scrapper sources now
         if (
-            config.get("engine") == "scraper"
-            and country.upper() != "UK"
+            config.get("engine") == "scraper" and country.upper()=='UK'
 
         ):
             logger.warning(f"Skipping scraper source: {country}")

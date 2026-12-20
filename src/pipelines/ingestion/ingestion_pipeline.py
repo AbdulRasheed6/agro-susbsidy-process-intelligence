@@ -136,7 +136,7 @@ def process_dataset(spark, country:str, year:str, layer:str, dataset_config:dict
     
     #Locate Raw files
     landing_id= f"{year}_LANDING"
-    raw_prefix= f"{country}/{landing_dataset_id}"
+    raw_prefix= f"{country}/{landing_id}"
 
     try:
         #List objects in MinIO
@@ -217,7 +217,7 @@ def process_dataset(spark, country:str, year:str, layer:str, dataset_config:dict
             dataset_id= f"{country.upper()}_{year}",
             
             fingerprint="spark_write_failed",
-            reason= str(e)
+            reason= str(e),
             metadata= {
                 "reason": str(e)
             }

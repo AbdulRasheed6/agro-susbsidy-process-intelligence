@@ -75,7 +75,8 @@ DATA_CATALOG = {
             }
         }
     },
-
+    #(handled later)
+"""
     "UK": {
         "country_code": "UK",
         "engine": "scraper",
@@ -101,7 +102,7 @@ DATA_CATALOG = {
             }
         }
     },
-
+"""
     #  SCRAPER SOURCES (handled later)
     "NETHERLANDS": {
         "country_code": "NED",

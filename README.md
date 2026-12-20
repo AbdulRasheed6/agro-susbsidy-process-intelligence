@@ -10,7 +10,7 @@ Analysis and ML-driven optimization of the EU Agricultural Subsidy Process using
   c.  docker compose -f docker-compose.admin.yml run --rm admin-job python3 scripts/setup_minio.py
   d. docker run --rm -it --network lakehouse-net -v ${PWD}:/work --entrypoint=/bin/sh minio/mc
 2. Create and set RBAC policy
-   a. mc  alias set  local endpoint admin password
+   a. mc  alias set  local endpoint admin password (mc alias set local http://lakehouse-minio:9000)
    b. mc admin policy create local ingestion-policy /work/configs/policies/ingestion-policy.json
 Created policy `ingestion-policy` successfully.
    mc admin policy create local transformation-policy /work/configs/policies/transform-policy.json
@@ -41,3 +41,21 @@ Created policy `analytics-policy` successfully.
 6. Proceed to the next phase (bronze - silver)
    a. docker compose -f docker-compose.transform.yml run --rm transform-job bash
    b. python3 src/pipelines/transformation/bronze_to_silver_transformer.py
+
+
+7. Prepare experiment environment for analytics stage via notebook
+   a. HOST_NAME=spark-test-analytics \
+      NOTEBOOK_ENV_FILE=./env/.env.analytics \
+      ENV_PATH=/opt/spark-app/env/.env.analytics \
+      STAGE=analytics \
+      docker compose -f docker-compose.notebook.yml up -d
+   b.  hostname -I (pick any network IP address)
+   c.  docker logs notebook-job (get token from it)
+   d.  Then login with this (<IP address>:8899)
+   e.   Pick the token  from thes server url  and  add a password
+
+8. Prepare  environment for publishing stage
+   a.  docker compose -f src/pipelines/publishing/docker-compose.yml build
+   b.  docker compose -f src/pipelines/publishing/docker-compose.yml up -d
+   c. docker exec -it publisher-job bash
+   d. python -m src.pipelines.publishing.silver_publisher 'dataset_id'

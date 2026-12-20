@@ -30,6 +30,7 @@ minio-data/
 spark-data/
 
 docker-data/
+jars/
 *.jar
 *.parquet
 *.csv

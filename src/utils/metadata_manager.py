@@ -5,10 +5,170 @@ import tempfile
 from datetime import datetime, timezone
 from src.utils.logger import get_logger
 from src.utils.minio_clients import MinIOClient
-from src.utils.config import MINIO_RAW_BUCKET
+from src.utils.config import MINIO_RAW_BUCKET, MINIO_GOLD_BUCKET
 from typing import Any, Dict, Optional
 from minio.error import S3Error
+from enum import Enum
+from dataclasses import dataclass
+from typing import Dict, Optional
+from delta.tables import DeltaTable
+
+from pyspark.sql.types import StructType, StructField, StringType, LongType, IntegerType
+from pyspark.sql.utils import AnalysisException
+import pyspark.sql.functions as F
+
 logger = get_logger(__name__)
+
+class DatasetProcessingStatus(str, Enum):
+    SUCCESS= "SUCCESS"
+    FAILED= "FAILED"
+
+@dataclass(frozen=True)
+class DatasetState:
+    dataset_id: str
+    country: str
+    year: int
+    fingerprint: str
+    status: str
+    gold_rows_produced: Optional[int]
+    updated_at: str 
+
+class SilverToGoldDatasetMetadataManager:
+    METADATA_SCHEMA= StructType([
+        StructField("dataset_id", StringType(), False),
+        StructField("country", StringType(), False),
+        StructField("year", IntegerType(), False),
+        StructField("fingerprint", StringType(), False),
+        StructField("status", StringType(), False),
+        StructField("gold_rows_produced", LongType(), True),
+        StructField("updated_at", StringType(), False),
+        
+    ])
+
+    def __init__(self, spark, table_path: Optional[str]=None):
+        
+
+        self.spark= spark
+        self.table_path= table_path or (
+            f"s3a://{MINIO_GOLD_BUCKET}/gold_metadata/dataset_state"
+        )
+        self._ensure_table_exist() 
+   
+
+    
+    def _ensure_table_exist(self) -> None:
+         
+        
+        if DeltaTable.isDeltaTable(self.spark, self.table_path):
+            return
+        logger.info("Initialising gold metadata Delta store: %s",self.table_path) 
+
+        
+        try:
+        # Use DeltaTable.createIfNotExists() to safely bootstrap the transaction log and schema
+            (
+                DeltaTable.createIfNotExists(self.spark)
+                .location(self.table_path)
+                .addColumn("dataset_id", "string")
+                .addColumn("country", "string")
+                .addColumn("year", "int")
+                .addColumn("fingerprint", "string")
+                .addColumn("status", "string")
+                .addColumn("gold_rows_produced", "long")
+                .addColumn("updated_at", "string")
+                .execute()        
+            )
+            
+        except AnalysisException as e:
+            if not DeltaTable.isDeltaTable(self.spark, self.table_path):
+                raise RuntimeError(
+                    f"Failed to initialize Delta table at {self.table_path}. "
+                    f"Ensure the path does not contain conflicting non-Delta files."
+                ) from e
+        
+        self.spark.catalog.clearCache()
+    
+    
+    def get_all_country_states(self, country:str) -> Dict[str, DatasetState]:
+
+        self._ensure_table_exist()
+
+        country_upper= country.upper()
+
+        df= (
+            self.spark
+            .read
+            .format("delta")
+            .load(self.table_path)
+            .filter(
+                F.col("country") == country_upper
+            )
+        )
+        return {
+            row.dataset_id: DatasetState(
+                dataset_id= row.dataset_id,
+                country=row.country,
+                year=row.year,
+                fingerprint=row.fingerprint,
+                status= row.status,
+                gold_rows_produced= row.gold_rows_produced,
+                updated_at= row.updated_at
+
+            )
+            for row in df.collect()
+        }
+
+
+    def update_dataset_state(
+        self, 
+        dataset_id:str, 
+        country:str, 
+        year:int, 
+        fingerprint:str,
+        status: DatasetProcessingStatus, 
+        gold_rows_produced: Optional[int]= None) -> None:
+
+        
+        updated_at= datetime.now(timezone.utc).isoformat()
+
+        dataset_id_upper= dataset_id.upper()
+        country_upper= country.upper()
+
+        updates_df= self.spark.createDataFrame(
+            [
+                (
+                    dataset_id_upper,
+                    country_upper,
+                    year,
+                    fingerprint,
+                    status.value,
+                    gold_rows_produced,
+                    updated_at,
+                )
+            ],
+            self.METADATA_SCHEMA,
+        )
+
+        delta_table= (
+            DeltaTable.forPath(
+                self.spark,
+                self.table_path
+            )
+        )
+
+        (
+            delta_table
+            .alias("target")
+            .merge(
+                updates_df.alias("source"),
+                "target.dataset_id= source.dataset_id"
+            )
+            .whenMatchedUpdateAll()
+            .whenNotMatchedInsertAll()
+            .execute()
+        )
+         
+         
 
 
 class MetadataManager:
@@ -46,16 +206,12 @@ class MetadataManager:
 
     def __init__(self):
         self.minio = MinIOClient()
+        
           
 
 
     def dataset_key(self, country:str, stage:str) -> str:
-        """
-        Standardizes the key, e.g., SPAIN_2024
-        SILVER/SPAIN  
-
-        """
-    
+        
         return f"{stage.upper()}/{country.upper()}"
 
 
@@ -64,7 +220,7 @@ class MetadataManager:
         
         key = self.dataset_key(country, stage) # ex (SPAIN, LANDING)
         
-        return f"_metadata/{key}.json" # ex (_metadata/BRONZE/SPAIN)
+        return f"_metadata/{key}.json" 
 
 
     def load(self, country:str, stage: str ) -> dict:
@@ -74,9 +230,9 @@ class MetadataManager:
         temp_path = None
         
         try:
-            # Create a temp file but don't hold it open so we can read it after download
+            
             fd, temp_path = tempfile.mkstemp(suffix=".json")
-            os.close(fd) # Close file descriptor immediately
+            os.close(fd) 
 
             self.minio.download_file(
                 bucket_name=MINIO_RAW_BUCKET,
@@ -95,7 +251,7 @@ class MetadataManager:
                 "NoSuchObject",
                 "NoSuchBucket"
             ):
-            # Silent fallback is intentional for first-run idempotency
+            
                logger.info(f"No metadata found for {country.upper()}/{stage.upper()} ")
                return {}
             logger.error(f"Failed to load Metadata {METADATA_OBJECT}")
@@ -105,12 +261,12 @@ class MetadataManager:
                 os.remove(temp_path)
 
     def save(self, country:str, stage: str, metadata: dict):
-        """Saves metadata JSON to MinIO with proper cleanup."""
+        
         METADATA_OBJECT = self.metadata_object_name(country, stage)
         temp_path = None
         
         try:
-            # delete=False is necessary to allow upload_file to access the path
+            
             with tempfile.NamedTemporaryFile(
                 mode="w",
                 suffix=".json",
@@ -141,12 +297,24 @@ class MetadataManager:
 
 
     def is_processed(self, country:str, stage:str, dataset_id: str,  fingerprint: Optional[str]= None) -> bool:
-        """Checks if a dataset with the matching hash has already been completed."""
+        """
+        Checks if a dataset with the matching hash has already been completed.
+        """
         metadata = self.get_record(country, stage, dataset_id)
-        if not metadata:
+        if not metadata or metadata.get("status") == "processed":
             return False
         
-        return (metadata.get("status") == "processed" and metadata.get("hash") == fingerprint)
+        
+        if fingerprint is not None:
+            recorded_fingerprint= metadata.get("hash")
+            if recorded_fingerprint != fingerprint:
+                logger.info(
+                    f"[{country}][{stage}][{dataset_id}] Fingerprint mismatch"
+                    f"(old: {recorded_fingerprint},  new: {fingerprint}). Re-running stage"
+                )
+                return False
+            return True
+        
 
 
     def mark_processed(self, stage:str, dataset_id: str,  fingerprint: Optional[str]= None, metadata: Optional[Dict[str, Any]]=None):
@@ -208,15 +376,6 @@ class MetadataManager:
     def get_record(self, country:str, stage: str, dataset_id: str) -> dict:
         """
         Retrieve metadata record for a dataset.
-
-        Examples:
-        
-        dataset_id= SPAIN_2023
-        
-        looks inside
-        _metadata/SILVER/SPAIN.json and returns:
-        metadata["SPAIN_2023"]
-        SPAIN_2024
         """
 
         metadata= self.load(country, stage)
@@ -227,7 +386,7 @@ class MetadataManager:
 
 
     def list_all(self) -> list:
-        """Returns a list of all metadata object names available."""
+        
         return self.minio.list_object_names(
             bucket_name=MINIO_RAW_BUCKET,
             prefix="_metadata/"

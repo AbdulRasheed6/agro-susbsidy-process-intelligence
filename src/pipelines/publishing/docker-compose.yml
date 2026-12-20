@@ -1,0 +1,42 @@
+services:
+
+  publisher-job:
+    build:
+      context: ../../..
+      dockerfile: src/pipelines/publishing/Dockerfile
+
+    
+
+    container_name: publisher-job
+    hostname: cap-publisher
+
+    env_file:
+      - ../../../env/.env.publisher
+
+    environment:
+      PIPELINE_STAGE: publisher
+      DATABRICKS_PROFILE: eu-cap
+
+    volumes:
+      - ../..:/opt/src
+      - ../../../env:/opt/env
+      - publisher-auth:/home/publisher/.databricks
+
+    command: tail -f /dev/null
+
+    networks:
+      lakehouse-net:
+        aliases:
+          - cap-publisher
+
+
+networks:
+  lakehouse-net:
+    external: true
+    name: lakehouse-net
+
+volumes:
+  publisher-auth:
+
+
+

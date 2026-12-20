@@ -1,8 +1,9 @@
 from typing import List
 from pyspark.sql import DataFrame
 from pyspark.sql import functions as F
+from src.pipelines.transform_to_database.intervention_registry import EU_INTERVENTION_REGISTRY
 
-
+## SILVER VALIDATION
 class QualityValidationError(ValueError):
     """
     Raised when a DataFrame fails one or more quality validation checks
@@ -41,8 +42,10 @@ class QualityValidator:
         
 
     def _validate_required_values(self, df:DataFrame):
-        for column in self.required_columns:
-            count= df.filter(F.col(column).isNull()).limit(1).count()
+        string_cols= [f.name for f in df.schema.fields if f.dataType.typeName() == "string"]
+
+        for column in set(self.required_columns).intersection(string_cols):
+            count= df.filter(F.trim(F.col(column))== "").limit(1).count()
 
             if count>0:
                 raise QualityValidationError(f"Column '{column}' contains Null values")
@@ -67,8 +70,11 @@ class QualityValidator:
 
     def _validate_numeric_values(self, df:DataFrame):
         for column in self.amount_columns:
+            if column not in df.columns:
+                continue
             invalid= df.filter(F.isnan(column) | F.col(column).isin(float('inf'), float('-inf'))).limit(1).count()
             if invalid:
                 raise QualityValidationError(f"Invalid numeric values detected in '{column}'")
+
 
 
