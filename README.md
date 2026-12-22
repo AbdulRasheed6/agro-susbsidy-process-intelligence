@@ -50,7 +50,7 @@ flowchart LR
 | Gold | `eu_cap_subsidy.gold` | Dimensions and fact table; unmappable codes go to quarantine |
 | Reporting | `eu_cap_subsidy.reporting` | 15 views and the dashboard; no beneficiary names |
 
-Check 1 compares landing with Silver plus quarantine. Check 2 compares Silver with Gold plus quarantine. Either one fails the Job on a mismatch. The full design is in [`docs/architecture.md`](docs/architecture.md).
+Check 1 compares landing with Silver plus quarantine. Check 2 compares Silver with Gold plus quarantine. Either one fails the Job on a mismatch. The full design is in [`docs/EU CAP subsidy lakehouse architecture design.md`](docs/EU%20CAP%20subsidy%20lakehouse%20architecture%20design.md).
 
 ## Data model
 
@@ -89,6 +89,7 @@ erDiagram
 - **Net payment** is EAGF + EAFRD + national co-funding. Negative amounts are recoveries and are kept.
 - **Beneficiary identity** is country plus a normalised name. It is an analytical identity, not a verified legal entity.
 - **`dim_scheme`** is built from a 68-code registry and a crosswalk table of source labels. Legacy and current codes share `level_1` and `level_2`, and `replaced_by` links an old code to its successor, so nothing is double counted.
+- **`level_2`** supports finer analysis, for example per hectare once farm area per beneficiary is available.
 
 ## Repository layout
 
@@ -99,8 +100,8 @@ erDiagram
 ├── env/                          # Dockerfiles, compose files, .env files (secrets are not committed)
 ├── notebooks/                    # bronze and silver experiments
 ├── docs/
-│   ├── architecture.md           # full architecture design
-│   └── slides/                   # findings deck (PDF)
+│   ├── EU CAP subsidy lakehouse architecture design.md  # architecture design
+│ └── slides/                   # findings deck (PPTX)
 └── src/
     ├── utils/                    # config, logger, MinIO client
     └── pipelines/
@@ -110,9 +111,9 @@ erDiagram
         └── eu_cap_lakehouse/     # Databricks code
             ├── silver/           # Pipeline A: Auto Loader ingestion
             ├── gold/             # Pipeline B: registry, crosswalk, dimensions, fact
-            ├── job_tasks/        # reconciliation SQL
-            ├── tools/            # crosswalk validator
-            └── reporting/dashboard/
+            ├── job_task/         # reconciliation SQL
+            ├── validate_crosswalk.py  # crosswalk validator
+            └── EU CAP Subsidy Dashboard.lvdash.json  # dashboard export
 ```
 
 ## How to run
@@ -164,11 +165,11 @@ The publisher copies the files for that dataset to the landing Volume (`<COUNTRY
 ### 3. Databricks pipelines
 1. Create the catalog objects: schemas `silver`, `gold` and `reporting` in `eu_cap_subsidy`, and the Volume `silver_landing` in `silver`.
 2. Create two triggered pipelines:
-   - **Pipeline A**: source `src/pipelines/eu_cap_lakehouse/silver/silver_ingest.py`, default schema `silver`.
+   - **Pipeline A**: source `src/pipelines/eu_cap_lakehouse/silver/silver_ingestion.py`, default schema `silver`.
    - **Pipeline B**: source folder `src/pipelines/eu_cap_lakehouse/gold`, default schema `gold`.
 3. Create one Job with four tasks in order: Silver ingestion, `reconcile_landing_to_silver.sql`, Gold, `reconcile_against_raw_silver.sql`.
 4. Run the Job and read both reconciliation results.
-5. Create the reporting views, then import the dashboard from `reporting/dashboard/`.
+5. Create the reporting views, then import the dashboard from `EU CAP Subsidy Dashboard.lvdash.json` in the pipeline folder.
 
 Interface labels in Databricks change often; follow the intent of each step rather than exact button names.
 
@@ -186,9 +187,9 @@ Interface labels in Databricks change often; follow the intent of each step rath
 
 2024 figures, net EUR, from the Gold layer (agricultural schemes only unless stated):
 
-- Agricultural schemes paid **EUR 15,173.5m**, 93.5% of EUR 16,230.9m across all schemes. Spain is the largest at EUR 7,248.5m.
-- Payment concentration among identified beneficiaries is highest in Spain: the top 10% took 60.6% (Gini 0.741), against 53.9% in Germany (0.662) and 38.5% in Ireland (0.517).
-- Ireland's agricultural payments rose 31.8%. National co-funding first appears in the 2024 files for both Ireland and Germany; the cause cannot be established from the data. Counting EU funds only, Ireland's rise is about 12%.
+- Agricultural schemes paid **EUR 15,165.0m**, 93.4% of EUR 16,230.9m across all schemes. Spain is the largest at EUR 7,248.4m.
+- Payment concentration among identified beneficiaries is highest in Spain: the top 10% took 60.6% (Gini 0.741), against 54.0% in Germany (0.662) and 38.5% in Ireland (0.517).
+- Ireland's agricultural payments rose 31.8%. National co-funding first appears in the 2024 files for both Ireland and Germany; the cause cannot be established from the data. Counting EU funds only, Ireland's rise is 12.2%.
 
 These are descriptive statistics on reported payments. They are not a measure of policy effectiveness, fairness, or income inequality. 
 
@@ -197,12 +198,13 @@ These are descriptive statistics on reported payments. They are not a measure of
 - Beneficiary identity is a normalised name, so name matching can merge or split real entities.
 - Disclosure rules and thresholds differ by country, and no per-hectare or farm-size normalisation is possible.
 - Municipalities are not comparable across countries.
+- No per-hectare analysis yet: farm area per beneficiary is not in the data.
  
 ## Documents
 
-- [Architecture design](docs/architecture.md)
-- [Findings deck (PDF)](docs/slides/EU_CAP_subsidy_deck.pdf)
-- Dashboard export: `src/pipelines/eu_cap_lakehouse/reporting/dashboard/`
+- [Architecture design](docs/EU%20CAP%20subsidy%20lakehouse%20architecture%20design.md)
+- [Findings deck (PPTX)](docs/slides/EU%20CAP%20subsidy%20allocation%20intelligence.pptx)
+- Dashboard export: `src/pipelines/eu_cap_lakehouse/EU CAP Subsidy Dashboard.lvdash.json`
 
 
 ## Disclaimer
