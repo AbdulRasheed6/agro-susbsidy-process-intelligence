@@ -56,6 +56,7 @@ def download_file(country:str, url: str, output_path: str) -> bool:
     Downloads a file from a URL using streaming to save memory
     """
     logger.info(f"Starting download from: {url}")
+    last_error= None
 
     for attempt in range(MAX_RETRIES):
         try:
@@ -80,7 +81,7 @@ def download_file(country:str, url: str, output_path: str) -> bool:
                 sleep_time= 2 ** attempt
                 logger.info(f"Retrying in {sleep_time} seconds...")
                 time.sleep(sleep_time)
-    logger.error(f"All retries failed for {country} {url}: {e}")
+    logger.error(f"All retries failed for {country} {url}: {last_error}")
     return False
 
 def get_file_extension(file_path:str) -> str:
@@ -179,7 +180,7 @@ def process_dataset(country:str, year: str, dataset_config: dict, country_config
         with tempfile.TemporaryDirectory() as temp_dir:
             parsed_url= urlparse(url)
             remote_filename= Path(unquote(parsed_url.path)).name
-            file_ext=Path(remotew_filename).suffix.lower()
+            file_ext=Path(remote_filename).suffix.lower()
 
             if not file_ext:
                 file_ext= (

@@ -153,7 +153,7 @@ class SilverPublisher:
 
         command = ["databricks", *args] 
         if self.profile:
-          ["--profile", self.profile]
+          command +=["--profile", self.profile]
 
         try:
             return self._run(

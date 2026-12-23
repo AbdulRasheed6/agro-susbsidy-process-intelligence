@@ -10,9 +10,8 @@ build/
 dist/
 
 # ENV secrets
-env/
-.env
-!.env.example
+env/*
+!env/*.example
 
 Thumbs.db
 # Jupyter Notebook
@@ -37,6 +36,7 @@ jars/
 *.tsv
 *.json
 !*.lvdash.json
+!configs/policies/*.json
 *.orc
 # Spark
 spark-warehouse/
@@ -51,4 +51,7 @@ work/
 *.log
 *.Trash-0
 notebooks/ireland24_cleaning-Copy1.ipynb
-
+.databricks/
+.ruff_cache/
+pytest_cache/
+.venv/
