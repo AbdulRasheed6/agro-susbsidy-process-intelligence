@@ -96,8 +96,9 @@ erDiagram
 ```
 .
 ├── README.md
-├── configs/                      # MinIO access policies (ingestion, transformation, publisher)
-├── env/                          # Dockerfiles, compose files, .env files (secrets are not committed)
+├── configs/                      # MinIO access policies (ingestion, transfom, publishing)
+├── env/                          # 
+.env files (secrets are not committed)
 ├── notebooks/                    # bronze and silver experiments
 ├── docs/
 │   ├── EU CAP subsidy lakehouse architecture design.md  # architecture design
@@ -131,9 +132,13 @@ Docker Desktop, a Databricks workspace (developed on the Free Edition), and a Da
    mc alias set local http://lakehouse-minio:9000 <admin-user> <admin-password>
    mc admin policy create local ingestion-policy /work/configs/policies/ingestion-policy.json
    mc admin policy create local transformation-policy /work/configs/policies/transform-policy.json
-   mc admin policy create local analytics-policy /work/configs/policies/analytics-policy.json
+   mc admin policy create local publishing-policy /work/configs/policies/publishing-policy.json
    mc admin user add local ingestion-user <password>
    mc admin policy attach local ingestion-policy --user ingestion-user
+   mc admin user add local transform-user <password>
+   mc admin policy attach local transformation-policy --user transform-user
+   mc admin user add local publishing-user <password>
+   mc admin policy attach local publishing-policy --user publishing-user
    ```
 4. Optional: check Spark with MinIO and the access policies: `docker compose -f docker-compose.test.yml up`
 5. Download, stage and ingest:
@@ -147,7 +152,7 @@ Docker Desktop, a Databricks workspace (developed on the Free Edition), and a Da
    docker compose -f docker-compose.transform.yml run --rm transform-job bash
    python3 src/pipelines/transformation/bronze_to_silver_transformer.py
    ```
-7. Notebooks (optional): `docker compose -f docker-compose.notebook.yml up -d`, find the token with `docker logs notebook-job`, and open port 8899. For the analytics notebook, set `HOST_NAME=spark-test-analytics`, `NOTEBOOK_ENV_FILE=./env/.env.analytics`, `ENV_PATH=/opt/spark-app/env/.env.analytics` and `STAGE=analytics` before `docker compose -f docker-compose.notebook.yml up -d`.
+7. Notebooks (optional): `docker compose -f docker-compose.notebook.yml up -d`, find the token with `docker logs notebook-job`, and open port 8899. For the analytics notebook, set `HOST_NAME=spark-test-admin`, `NOTEBOOK_ENV_FILE=./env/.env.admin`, `ENV_PATH=/opt/spark-app/env/.env.admin` and `STAGE=analytics` before `docker compose -f docker-compose.notebook.yml up -d`.
 
 ### 2. Publish Silver to Databricks
 1. Put `DATABRICKS_HOST`, `DATABRICKS_TOKEN` and `DATABRICKS_VOLUME_PATH` in `env/.env.publisher`.
@@ -167,7 +172,7 @@ The publisher copies the files for that dataset to the landing Volume (`<COUNTRY
 2. Create two triggered pipelines:
    - **Pipeline A**: source `src/pipelines/eu_cap_lakehouse/silver/silver_ingestion.py`, default schema `silver`.
    - **Pipeline B**: source folder `src/pipelines/eu_cap_lakehouse/gold`, default schema `gold`.
-3. Create one Job with four tasks in order: Silver ingestion, `reconcile_landing_to_silver.sql`, Gold, `reconcile_against_raw_silver.sql`.
+3. Create one Job with four tasks in order: Silver ingestion, `reconcile_landing_to_silver.sql`, Gold, `reconcile_gold_against_silver.sql`.
 4. Run the Job and read both reconciliation results.
 5. Create the reporting views, then import the dashboard from `EU CAP Subsidy Dashboard.lvdash.json` in the pipeline folder.
 
