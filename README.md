@@ -148,12 +148,16 @@ Docker Desktop, a Databricks workspace (developed on the Free Edition), and a Da
    mc admin policy create local ingestion-policy /work/configs/policies/ingestion-policy.json
    mc admin policy create local transformation-policy /work/configs/policies/transform-policy.json
    mc admin policy create local publishing-policy /work/configs/policies/publishing-policy.json
+   mc admin policy create local analytics-policy /work/configs/policies/analytics-policy.json
    mc admin user add local ingestion-user <password>
    mc admin policy attach local ingestion-policy --user ingestion-user
    mc admin user add local transform-user <password>
    mc admin policy attach local transformation-policy --user transform-user
    mc admin user add local publishing-user <password>
    mc admin policy attach local publishing-policy --user publishing-user
+   mc admin policy add local analytics-user <password>
+   mc admin policy attach local analytics-policy --user analytics-user
+
    ```
 4. Optional: check Spark with MinIO and the access policies: `docker compose -f docker-compose.test.yml up`
 5. Download, stage and ingest:
@@ -167,7 +171,7 @@ Docker Desktop, a Databricks workspace (developed on the Free Edition), and a Da
    docker compose -f docker-compose.transform.yml run --rm transform-job bash
    python3 src/pipelines/transformation/bronze_to_silver_transformer.py
    ```
-7. Notebooks (optional): `docker compose -f docker-compose.notebook.yml up -d`, find the token with `docker logs notebook-job`, and open port 8899. For the analytics notebook, set `HOST_NAME=spark-test-admin`, `NOTEBOOK_ENV_FILE=./env/.env.admin`, `ENV_PATH=/opt/spark-app/env/.env.admin` and `STAGE=analytics` before `docker compose -f docker-compose.notebook.yml up -d`.
+7. Notebooks (optional): `docker compose -f docker-compose.notebook.yml up -d`, find the token with `docker logs notebook-job`, and open port 8899. For the analytics notebook, set `HOST_NAME=spark-test-analytics`, `NOTEBOOK_ENV_FILE=./env/.env.analytivs`, `ENV_PATH=/opt/spark-app/env/.env.admin` and `STAGE=analytics` before `docker compose -f docker-compose.notebook.yml up -d`.
 
 ### 2. Publish Silver to Databricks
 1. Put `DATABRICKS_HOST`, `DATABRICKS_TOKEN` and `DATABRICKS_VOLUME_PATH` in `env/.env.publisher`.
