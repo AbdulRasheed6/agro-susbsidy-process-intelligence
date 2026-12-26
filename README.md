@@ -123,6 +123,21 @@ erDiagram
 Docker Desktop, a Databricks workspace (developed on the Free Edition), and a Databricks access token. Real keys and the token live in `env/.env.*`, which is excluded from Git.
 
 ### 1. Local lakehouse (MinIO)
+0. Download the Spark jars (once). The Spark image needs four jar files that are not stored in Git (they are large and git-ignored), so on a fresh clone `docker build` fails on the first `COPY` until they exist. Download them before the first `docker compose up`:
+
+   ```
+   mkdir -p jars
+   curl -fL -o hadoop-aws.jar \
+     https://repo1.maven.org/maven2/org/apache/hadoop/hadoop-aws/3.3.4/hadoop-aws-3.3.4.jar
+   curl -fL -o aws-java-sdk-bundle.jar \
+     https://repo1.maven.org/maven2/com/amazonaws/aws-java-sdk-bundle/1.12.262/aws-java-sdk-bundle-1.12.262.jar
+   curl -fL -o jars/delta-spark_2.12-3.2.0.jar \
+     https://repo1.maven.org/maven2/io/delta/delta-spark_2.12/3.2.0/delta-spark_2.12-3.2.0.jar
+   curl -fL -o jars/delta-storage-3.2.0.jar \
+     https://repo1.maven.org/maven2/io/delta/delta-storage/3.2.0/delta-storage-3.2.0.jar
+   ```
+
+   The versions match the base image (Spark 3.5.2, Hadoop 3.3.4). Keep the file names and locations exactly as above, because the Dockerfile copies them by name.
 1. Start the infrastructure: `docker compose up -d`
 2. Create the MinIO buckets and users:
    `docker compose -f docker-compose.admin.yml run --rm admin-job python3 scripts/setup_minio.py`
