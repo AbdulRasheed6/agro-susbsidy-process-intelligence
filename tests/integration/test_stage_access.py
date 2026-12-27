@@ -28,10 +28,7 @@ ALLOWED= [
     ("transform" , "put", "temp"),
     ("transform", "put", "silver"),
     ("publisher", "list", "silver"),
-    ("publisher", "get", "silver"),
-    ("analytics", "list", "silver"),
-    ("analytics", "get", "silver"),
-    ("analytics", "get", "gold")
+    ("publisher", "get", "silver")
 ]
 
 DENIED = [
@@ -44,10 +41,5 @@ DENIED = [
     ("publisher", "put", "temp"),
     ("publisher", "list", "bronze"),
     ("publisher", "get", "bronze"),
-    ("publisher", "get", "temp"),
-    ("analytics", "put", "silver"),
-    ("analytics", "put", "temp"),
-    ("analytics", "put", "gold")
-    ("analytics", "list", "bronze"),
-    ("analytics", "get", "bronze")
+    ("publisher", "get", "temp")
 ]

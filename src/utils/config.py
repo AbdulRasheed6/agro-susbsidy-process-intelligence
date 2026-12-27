@@ -8,7 +8,7 @@ import sys
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 
 
-VALID_STAGES = {"admin", "ingestion", "transform", "publisher", "gold"}
+VALID_STAGES = {"admin", "ingestion", "transform", "publisher", "gold", "analytics"}
 
 PIPELINE_STAGE = os.getenv("PIPELINE_STAGE")
 
@@ -26,6 +26,8 @@ if not PIPELINE_STAGE:
         PIPELINE_STAGE = "publisher"
     elif "gold" in script_name:
         PIPELINE_STAGE = "gold"
+    elif "analytics" in script_name:
+        PIPELINE_STAGE = "analytics"
     elif "admin" in script_name:
         PIPELINE_STAGE = "admin"
 
@@ -47,6 +49,7 @@ env_file_map = {
     "transform": ".env.transform",
     "publisher": ".env.publisher",
     "gold": ".env.gold",
+    "analytics": ".env.analytics"
 }
 
 env_filename = env_file_map[PIPELINE_STAGE]

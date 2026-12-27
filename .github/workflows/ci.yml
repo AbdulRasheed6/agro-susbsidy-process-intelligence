@@ -1,0 +1,168 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  python-checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: requirements-dev.txt
+      - run: pip install -r requirements-dev.txt
+      - name: Lint (mistakes that break code)
+        run: ruff check .
+      - name: Unit tests
+        run: pytest -q
+      - name: Crosswalk and registry validation
+        run: python src/pipelines/eu_cap_lakehouse/validate_crosswalk.py
+      - name: Syntax check for every Python file
+        run: python -m compileall -q src scripts
+
+  compose-config:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Create empty stand-ins for the real env files
+        run: |
+          mkdir -p env
+          for stage in admin ingestion transform publisher gold analytics; do
+            touch "env/.env.$stage"
+          done 
+      - name: Validate every compose file
+        env:
+          HOST_NAME: ci-host
+          NOTEBOOK_ENV_FILE: ./env/.env.transform
+          ENV_PATH: /opt/spark-app/env/.env.transform
+          STAGE: transform
+        run: |
+         for file in docker-compose*.yml src/pipelines/publishing/docker-compose.yml; do
+           echo "==$file"
+           docker compose -f "$file" config -q
+         done
+
+  publisher-image:
+    runs-on: ubuntu-latest
+    steps: 
+      - uses: actions/checkout@v4
+      - name: build only, nothing is pushed
+        run: docker build -f src/pipelines/publishing/Dockerfile -t publisher-job:ci .
+  
+  minio-staged-access:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      MINIO_ROOT_USER: ci-admin
+      MINIO_ROOT_PASSWORD: ci-admin-password
+      INGESTION_USER: ci-ingestion
+      INGESTION_PASS: ci-ingestion-password
+      TRANSFORM_USER: ci-transform
+      TRANSFORM_PASS: ci-transform-password
+      PUBLISHER_USER: ci-publisher
+      PUBLISHER_PASS: ci-publisher-password
+      MINIO_ENDPOINT: localhost:9000
+      RUNM_MINIO_INTEGRATION: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: requirements-dev.txt
+      - run: pip install -r requirements-dev.txt
+      - name: Start MinIO
+        run: |
+          docker run -d  --name minio --network host \
+            -e MINIO_ROOT_USER -e MINIO_ROOT_PASSWORD \
+            minio/minio server /data
+
+          for i in $(seq 1 30); do
+            curl -fsS http://localhost:9000/minio/health/ready && exit 0
+            sleep 2
+          done
+          docker logs minio
+          exit 1
+      - name: Write one env file  per stage, as on a real machine
+        run: |
+          mkdir -p env
+          common="MINIO_ENDPOINT=localhost:9000
+          MINIO_URL=http://localhost:9000
+          MINIO_SECURE=false"
+          {
+            echo "$common"
+            echo "MINIO_ROOT_USER=$MINIO_ROOT_USER"
+            echo "MINIO_ROOT_PASSWORD=$MINIO_ROOT_PASSWORD"
+          } > env/.env.admin
+          for stage in INGESTION TRANSFORM PUBLISHER; do
+            user_var="${stage}_USER"
+            pass_var="${stage}_PASS"
+            {
+              echo "$common"
+              echo "${user_var}=${!user_var}"
+              echo "${pass_var}=${!pass_var}"
+            } > "env/.env.${stage,,}"
+          done
+      - name: Step 1, admin creates the buckets
+        run: PIPELINE_STAGE=admin PYTHONPATH=. python scripts/setup_minio.py
+      - name: Step 2, admin creates the stage users and policies
+        run: |
+          docker run --rm --network host \
+          -v "$PWD/configs/policies:/policies:ro" \
+          -e MINIO_ROOT_USER -e MINIO_ROOT_PASSWORD \
+          -e INGESTION_USER -e INGESTION_PASS \
+          -e TRANSFORM_USER -e TRANSFORM_PASS \
+          -e PUBLISHER_USER -e PUBLISHER_PASS \
+          --entrypoint /bin/sh minio/mc -c '
+            set -e
+            mc alias set local http://localhost:9000 "$MINIO_ROOT_USER" "$MINIO_ROOT_PASSWORD"
+            mc admin policy create local ingestion-policy /policies/ingestion-policy.json
+            mc admin policy create local transformation-policy /policies/transform-policy.json
+            mc admin policy create local publishing-policy /policies/publishing-policy.json
+            mc admin user add local "$INGESTION_USER" "$INGESTION_PASS"
+            mc admin user add local "$TRANSFORM_USER" "$TRANSFORM_PASS"
+            mc admin user add local "$PUBLISHER_USER" "$PUBLISHER_PASS"
+            mc admin policy attach local ingestion-policy --user "$INGESTION_USER"
+            mc admin policy attach local transformation-policy --user "$TRANSFORM_USER"
+            mc admin policy attach local publishing-policy --user "$PUBLISHER_USER"
+          '
+
+      - name: Step 3, each stage can do its job and nothing more
+        run: pytest tests/integration -q
+
+  secrets-scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Real env files must not be tracked
+        run: |
+          if git grep -nIE 'dapi[0-9a-f]{32}|AKIA[0-9A-Z]{16}'; then
+            echo "A token-like string is committed"
+            exit 1
+          fi
+      - name: Generic secret scan
+        run: |
+          pip install detect-secrets==1.5.0
+          detect-secrets scan --all-files \
+            --exclude-files '\.ipynb$|\.lvdash\.json$|\.pptx$' > /tmp/secrets.json
+          python - <<'PY'
+          import json, sys
+          found = json.load(open("/tmp/secrets.json"))["results"]
+          if found:
+              print("Possible secrets:", {name: len(items) for name, items in found.items()})
+              sys.exit(1)
+          PY
