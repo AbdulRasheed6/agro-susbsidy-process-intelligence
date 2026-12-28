@@ -39,7 +39,7 @@ jobs:
       - name: Create empty stand-ins for the real env files
         run: |
           mkdir -p env
-          for stage in admin ingestion transform publisher gold analytics; do
+          for stage in admin ingestion transform publisher gold ; do
             touch "env/.env.$stage"
           done 
       - name: Validate every compose file
@@ -68,13 +68,13 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       SILO_TAG: RELEASE.2026-10-26T00-00-00Z
       MINIO_ROOT_USER: ci-admin
-      MINIO_ROOT_PASSWORD: ci-admin-password
+      MINIO_ROOT_PASSWORD: ci-admin-password # pragma: allowlist secret
       INGESTION_USER: ci-ingestion
-      INGESTION_PASS: ci-ingestion-password
+      INGESTION_PASS: ci-ingestion-password # pragma: allowlist secret
       TRANSFORM_USER: ci-transform
-      TRANSFORM_PASS: ci-transform-password
+      TRANSFORM_PASS: ci-transform-password # pragma: allowlist secret
       PUBLISHER_USER: ci-publisher
-      PUBLISHER_PASS: ci-publisher-password
+      PUBLISHER_PASS: ci-publisher-password # pragma: allowlist secret
       MINIO_ENDPOINT: localhost:9000
       RUN_MINIO_INTEGRATION: "1"
     steps:
@@ -149,6 +149,7 @@ jobs:
           "$MC" admin policy attach local publishing-policy --user "$PUBLISHER_USER"
       - name: Step 3, each stage can do its job and nothing more
         run: pytest tests/integration -q
+        
   secrets-scan:
     runs-on: ubuntu-latest
     steps:
@@ -156,6 +157,13 @@ jobs:
         with:
           fetch-depth: 0
       - name: Real env files must not be tracked
+        run: |
+          tracked=$(git ls-files 'env/.env*' | grep -v '\.example$' || true)
+          if [ -n "$tracked" ]; then
+            echo "Tracked env files: $tracked"
+            exit 1
+          fi
+      - name: Known token formats anywhere in the repo
         run: |
           if git grep -nIE 'dapi[0-9a-f]{32}|AKIA[0-9A-Z]{16}'; then
             echo "A token-like string is committed"
