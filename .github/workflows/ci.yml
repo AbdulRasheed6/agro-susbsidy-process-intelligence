@@ -165,11 +165,14 @@ jobs:
         run: |
           pip install detect-secrets==1.5.0
           detect-secrets scan --all-files \
-            --exclude-files '\.ipynb$|\.lvdash\.json$|\.pptx$' > /tmp/secrets.json
+            --exclude-files '^\.git/|\.ipynb$|\.lvdash\.json$|\.pptx$' > /tmp/secrets.json
           python - <<'PY'
           import json, sys
           found = json.load(open("/tmp/secrets.json"))["results"]
+          for name, items in sorted(found.items()):
+              for item in items:
+                  print(f"{name}:{item['line_number']} {item['type']}")
           if found:
-              print("Possible secrets:", {name: len(items) for name, items in found.items()})
+              print("Possible secrets found. If a line is a fake value, add: # pragma: allowlist secret")
               sys.exit(1)
           PY
