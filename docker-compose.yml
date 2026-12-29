@@ -2,7 +2,7 @@ services:
   # MinIo Object Storage
 
   minio:
-    image: minio/minio:latest
+    image: pgsty/silo:latest
     env_file:
      - ./env/.env.admin
     container_name: lakehouse-minio
