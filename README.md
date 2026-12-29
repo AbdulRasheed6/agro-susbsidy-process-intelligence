@@ -122,7 +122,7 @@ erDiagram
 ### Prerequisites
 Docker Desktop, a Databricks workspace (developed on the Free Edition), and a Databricks access token. Real keys and the token live in `env/.env.*`, which is excluded from Git.
 
-### 1. Local lakehouse (MinIO)
+### 1. Local lakehouse (MinIO managed by Silo )
 0. Download the Spark jars (once). The Spark image needs four jar files that are not stored in Git (they are large and git-ignored), so on a fresh clone `docker build` fails on the first `COPY` until they exist. Download them before the first `docker compose up`:
 
    ```
@@ -143,20 +143,20 @@ Docker Desktop, a Databricks workspace (developed on the Free Edition), and a Da
    `docker compose -f docker-compose.admin.yml run --rm admin-job python3 scripts/setup_minio.py`
 3. Create the access policies with the MinIO client:
    ```
-   docker run --rm -it --network lakehouse-net -v ${PWD}:/work --entrypoint=/bin/sh minio/mc
-   mc alias set local http://lakehouse-minio:9000 <admin-user> <admin-password>
-   mc admin policy create local ingestion-policy /work/configs/policies/ingestion-policy.json
-   mc admin policy create local transformation-policy /work/configs/policies/transform-policy.json
-   mc admin policy create local publishing-policy /work/configs/policies/publishing-policy.json
-   mc admin policy create local analytics-policy /work/configs/policies/analytics-policy.json
-   mc admin user add local ingestion-user <password>
-   mc admin policy attach local ingestion-policy --user ingestion-user
-   mc admin user add local transform-user <password>
-   mc admin policy attach local transformation-policy --user transform-user
-   mc admin user add local publishing-user <password>
-   mc admin policy attach local publishing-policy --user publishing-user
-   mc admin policy add local analytics-user <password>
-   mc admin policy attach local analytics-policy --user analytics-user
+   docker run --rm -it --network lakehouse-net -v ${PWD}:/work --entrypoint=/bin/sh minio/mcli
+   mcli alias set local http://lakehouse-minio:9000 <admin-user> <admin-password>
+   mcli admin policy create local ingestion-policy /work/configs/policies/ingestion-policy.json
+   mcli admin policy create local transformation-policy /work/configs/policies/transform-policy.json
+   mcli admin policy create local publishing-policy /work/configs/policies/publishing-policy.json
+   mcli admin policy create local analytics-policy /work/configs/policies/analytics-policy.json
+   mcli admin user add local ingestion-user <password>
+   mcli admin policy attach local ingestion-policy --user ingestion-user
+   mcli admin user add local transform-user <password>
+   mcli admin policy attach local transformation-policy --user transform-user
+   mcli admin user add local publishing-user <password>
+   mcli admin policy attach local publishing-policy --user publishing-user
+   mcli admin policy add local analytics-user <password>
+   mcli admin policy attach local analytics-policy --user analytics-user
 
    ```
 4. Optional: check Spark with MinIO and the access policies: `docker compose -f docker-compose.test.yml up`
