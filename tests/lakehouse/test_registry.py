@@ -15,7 +15,7 @@ from validate_crosswalk import  validate
 REQUIRED_FIELDS= {"description", "level_1", "level_2", "is_agricultural_support"}
 
 def test_crosswalk_and_registry_have_no_problems():
-    assert validate() = []
+    assert validate() == []
 
 def test_registry_size_is_unchanged():
     assert len(EU_INTERVENTION_REGISTRY) == 68
@@ -34,4 +34,4 @@ def test_agricultural_flag_is_a_real_boolean():
         assert isinstance(cfg["is_agricultural_support"], bool), f"{code} is_agricultural_support is not a boolean"
 
 def test_v3_is_not_flagged_as_agricultural_support():
-    assert EU_INTERVENTION_REGISTRY["V3"]["is_agricultural_support"] is False
+    assert EU_INTERVENTION_REGISTRY["V.3"]["is_agricultural_support"] is False

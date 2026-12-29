@@ -14,7 +14,7 @@ _config.LOG_FORMAT= "TEXT"
 _config.LOG_DIR= Path(tempfile.mkdtemp(prefix="cap-test-logs-"))
 _config.MINIO_ENDPOINT= "localhost:9000"
 _config.MINIO_ACCESS_KEY= "test-key"
-_config.MINIO_SECRET_KEY= "test-secret"
+_config.MINIO_SECRET_KEY= "test-secret" # pragma: allowlist secret
 _config.MINIO_SECURE= False
 _config.MINIO_RAW_BUCKET="temp"   
 _config.MINIO_BRONZE_BUCKET= "bronze"

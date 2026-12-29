@@ -39,7 +39,7 @@ jobs:
       - name: Create empty stand-ins for the real env files
         run: |
           mkdir -p env
-          for stage in admin ingestion transform publisher gold analytics; do
+          for stage in admin ingestion transform publisher gold ; do
             touch "env/.env.$stage"
           done 
       - name: Validate every compose file
@@ -65,16 +65,18 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
+      GH_TOKEN: ${{ github.token }}
+      SILO_TAG: RELEASE.2026-10-26T00-00-00Z
       MINIO_ROOT_USER: ci-admin
-      MINIO_ROOT_PASSWORD: ci-admin-password
+      MINIO_ROOT_PASSWORD: ci-admin-password # pragma: allowlist secret
       INGESTION_USER: ci-ingestion
-      INGESTION_PASS: ci-ingestion-password
+      INGESTION_PASS: ci-ingestion-password # pragma: allowlist secret
       TRANSFORM_USER: ci-transform
-      TRANSFORM_PASS: ci-transform-password
+      TRANSFORM_PASS: ci-transform-password # pragma: allowlist secret
       PUBLISHER_USER: ci-publisher
-      PUBLISHER_PASS: ci-publisher-password
+      PUBLISHER_PASS: ci-publisher-password # pragma: allowlist secret
       MINIO_ENDPOINT: localhost:9000
-      RUNM_MINIO_INTEGRATION: "1"
+      RUN_MINIO_INTEGRATION: "1"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -83,19 +85,34 @@ jobs:
           cache: pip
           cache-dependency-path: requirements-dev.txt
       - run: pip install -r requirements-dev.txt
-      - name: Start MinIO
+      - name: Install the Silo server and its admin client from GitHub releases
         run: |
-          docker run -d  --name minio --network host \
-            -e MINIO_ROOT_USER -e MINIO_ROOT_PASSWORD \
-            minio/minio server /data
-
+          mkdir -p /tmp/pkgs
+          gh release download "$SILO_TAG" --repo pgsty/silo --pattern '*_amd64.deb' --dir /tmp/pkgs
+          gh release download "$SILO_TAG" --repo pgsty/mc --pattern 'mcli_*_amd64.deb' --dir /tmp/pkgs
+          ls -la /tmp/pkgs
+          sudo dpkg -i /tmp/pkgs/*.deb
+          mcli_pkg=$(dpkg-deb -f /tmp/pkgs/mcli_*_amd64.deb Package)
+          mcli_bin=$(dpkg -L "$mcli_pkg" | grep -E '/s?bin/[^/]+$' | head -1)
+          if [ ! -x "$mcli_bin" ]; then
+            echo "Could not find the admin client binary. Package files:"
+            dpkg -L "$mcli_pkg"
+            exit 1
+          fi
+          echo "MC=$mcli_bin" >> "$GITHUB_ENV"
+          silo --version
+          "$mcli_bin" --version
+      - name: Start the server
+        run: |
+          mkdir -p /tmp/silo-data
+          nohup silo server /tmp/silo-data --address :9000 > /tmp/silo.log 2>&1 &
           for i in $(seq 1 30); do
             curl -fsS http://localhost:9000/minio/health/ready && exit 0
             sleep 2
           done
-          docker logs minio
+          cat /tmp/silo.log
           exit 1
-      - name: Write one env file  per stage, as on a real machine
+      - name: Write one env file per stage, as on a real machine
         run: |
           mkdir -p env
           common="MINIO_ENDPOINT=localhost:9000
@@ -119,29 +136,20 @@ jobs:
         run: PIPELINE_STAGE=admin PYTHONPATH=. python scripts/setup_minio.py
       - name: Step 2, admin creates the stage users and policies
         run: |
-          docker run --rm --network host \
-          -v "$PWD/configs/policies:/policies:ro" \
-          -e MINIO_ROOT_USER -e MINIO_ROOT_PASSWORD \
-          -e INGESTION_USER -e INGESTION_PASS \
-          -e TRANSFORM_USER -e TRANSFORM_PASS \
-          -e PUBLISHER_USER -e PUBLISHER_PASS \
-          --entrypoint /bin/sh minio/mc -c '
-            set -e
-            mc alias set local http://localhost:9000 "$MINIO_ROOT_USER" "$MINIO_ROOT_PASSWORD"
-            mc admin policy create local ingestion-policy /policies/ingestion-policy.json
-            mc admin policy create local transformation-policy /policies/transform-policy.json
-            mc admin policy create local publishing-policy /policies/publishing-policy.json
-            mc admin user add local "$INGESTION_USER" "$INGESTION_PASS"
-            mc admin user add local "$TRANSFORM_USER" "$TRANSFORM_PASS"
-            mc admin user add local "$PUBLISHER_USER" "$PUBLISHER_PASS"
-            mc admin policy attach local ingestion-policy --user "$INGESTION_USER"
-            mc admin policy attach local transformation-policy --user "$TRANSFORM_USER"
-            mc admin policy attach local publishing-policy --user "$PUBLISHER_USER"
-          '
-
+          set -e
+          "$MC" alias set local http://localhost:9000 "$MINIO_ROOT_USER" "$MINIO_ROOT_PASSWORD"
+          "$MC" admin policy create local ingestion-policy configs/policies/ingestion-policy.json
+          "$MC" admin policy create local transformation-policy configs/policies/transform-policy.json
+          "$MC" admin policy create local publishing-policy configs/policies/publishing-policy.json
+          "$MC" admin user add local "$INGESTION_USER" "$INGESTION_PASS"
+          "$MC" admin user add local "$TRANSFORM_USER" "$TRANSFORM_PASS"
+          "$MC" admin user add local "$PUBLISHER_USER" "$PUBLISHER_PASS"
+          "$MC" admin policy attach local ingestion-policy --user "$INGESTION_USER"
+          "$MC" admin policy attach local transformation-policy --user "$TRANSFORM_USER"
+          "$MC" admin policy attach local publishing-policy --user "$PUBLISHER_USER"
       - name: Step 3, each stage can do its job and nothing more
         run: pytest tests/integration -q
-
+        
   secrets-scan:
     runs-on: ubuntu-latest
     steps:
@@ -149,6 +157,13 @@ jobs:
         with:
           fetch-depth: 0
       - name: Real env files must not be tracked
+        run: |
+          tracked=$(git ls-files 'env/.env*' | grep -v '\.example$' || true)
+          if [ -n "$tracked" ]; then
+            echo "Tracked env files: $tracked"
+            exit 1
+          fi
+      - name: Known token formats anywhere in the repo
         run: |
           if git grep -nIE 'dapi[0-9a-f]{32}|AKIA[0-9A-Z]{16}'; then
             echo "A token-like string is committed"
@@ -158,11 +173,14 @@ jobs:
         run: |
           pip install detect-secrets==1.5.0
           detect-secrets scan --all-files \
-            --exclude-files '\.ipynb$|\.lvdash\.json$|\.pptx$' > /tmp/secrets.json
+            --exclude-files '^\.git/|\.ipynb$|\.lvdash\.json$|\.pptx$' > /tmp/secrets.json
           python - <<'PY'
           import json, sys
           found = json.load(open("/tmp/secrets.json"))["results"]
+          for name, items in sorted(found.items()):
+              for item in items:
+                  print(f"{name}:{item['line_number']} {item['type']}")
           if found:
-              print("Possible secrets:", {name: len(items) for name, items in found.items()})
+              print("Possible secrets found. If a line is a fake value, add: # pragma: allowlist secret")
               sys.exit(1)
           PY

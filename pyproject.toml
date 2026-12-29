@@ -10,7 +10,7 @@ builtins=["spark", "dbutils", "display"]
 select= ["E9", "F63", "F7", "F82"]
 
 [tool.pytest.ini_options]
-test_paths=["tests"]
+testpaths=["tests"]
 
 [tool.databricks.environment]
 environment_version = '6'

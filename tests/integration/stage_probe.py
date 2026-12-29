@@ -17,12 +17,12 @@ try:
     if operation== "put":
         client.put_object(bucket, key, io.BytesIO(b"x"), 1)
     elif operation== "get":
-        client.get_object(bucket, key)
+        response=client.get_object(bucket, key)
         response.read()
         response.close()
         response.release_conn()
     elif operation== "list":
-        list(client.list_objects(bucket, recursive=True)
+        list(client.list_objects(bucket, recursive=True))
     else:
         raise SystemExit(f"Unknown operation {operation}")
     print("OK")
