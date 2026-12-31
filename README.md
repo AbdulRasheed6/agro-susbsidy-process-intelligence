@@ -43,6 +43,7 @@ As published, the files cannot answer simple policy questions: where did the mon
 - A **publisher** that copies finished Silver datasets into a Databricks landing Volume, with size verification and a refusal to overwrite.
 - **Databricks** Lakeflow Spark Declarative Pipelines: Silver (Auto Loader, one table per country) and Gold (Kimball star schema), orchestrated by one Job with reconciliation checks.
 - 15 governed reporting views, an AI/BI dashboard, and a findings deck.
+- **Stack:** Python; MinIO-compatible object storage (Silo) in Docker; Apache Spark and Delta Lake; Databricks Lakeflow Spark Declarative Pipelines with Auto Loader; a Declarative Automation Bundle for the pipelines and Job; GitHub Actions for CI.
 
 ## Architecture
 
