@@ -10,9 +10,6 @@ targets:
   prod:
     default: true
 
-permissions:
-  - user_name: abdulrasheedolaolu@gmail.com
-    level: CAN_MANAGE
 
 resources:
   pipelines:
