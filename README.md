@@ -1,7 +1,28 @@
-# Agro-subsidy process intelligence: EU CAP subsidy lakehouse
+# EU CAP Subsidy Allocation Intelligence
 
-A data platform that turns annual EU Common Agricultural Policy (CAP) payment files from **Spain, Germany and Ireland (2023 and 2024)** into one reconciled, analysis-ready star schema, with a dashboard and a findings deck on top.
+*Building a data platform to understand how European agricultural subsidies are distributed.*
 
+This project is an end-to-end data engineering and analytics platform that processes public payment data published under the European Union's Common Agricultural Policy (CAP) for **Spain, Germany and Ireland (2023 and 2024)** and turns it into one reconciled, analysis-ready star schema, with a dashboard and a findings deck on top.
+
+It answers one question:
+
+> **Who receives agricultural subsidies, how are public funds distributed, and how concentrated are these payments across beneficiaries, countries and funding schemes?**
+
+Each member state publishes its data with different schemas, formats, intervention codes and reporting conventions, which makes cross-country comparison difficult. This platform standardises those national records into a single analytical model and keeps every number traceable to its source file.
+
+### Objectives
+- **Distribution analysis:** how payments are distributed across beneficiaries, countries and intervention schemes.
+- **Beneficiary concentration:** the Gini coefficient, Lorenz curve, top-beneficiary shares and percentiles.
+- **Cross-country comparison:** one consistent structure for comparing allocation across countries and years.
+- **Scheme-level analysis:** how funding splits across support interventions and policy categories, and between EU and national funds.
+- **Data quality and transparency:** unmapped, placeholder or inconsistent records are quarantined with the reason and source file, and every stage is reconciled.
+
+Not in scope: judging policy effectiveness or fairness, or simulating alternative allocation rules. The results are descriptive statistics on reported payments.
+
+### Coverage and status
+- **Data:** Spain, Germany and Ireland, 2023 and 2024. The design accepts further years and countries.
+- **Status:** ingestion, standardisation, the Gold model, reconciliation, the dashboard and the findings deck are built. The Databricks pipelines are deployed from a bundle, and CI checks every change. Manual, approval-gated CD is the remaining piece.
+  
 **Contents:** [Problem](#problem-statement) · [Architecture](#architecture) · [Data model](#data-model) · [Repository layout](#repository-layout) · [How to run](#how-to-run) · [Data quality](#data-quality-and-reconciliation) · [Results](#results) · [Limitations](#limitations) · [Documents](#documents)
 
 ## Problem statement
@@ -96,13 +117,16 @@ erDiagram
 ```
 .
 ├── README.md
-├── configs/                      # MinIO access policies (ingestion, transfom, publishing)
-├── env/                          # 
-.env files (secrets are not committed)
+├── Dockerfile, docker-compose*.yml, requirements*.txt, pyproject.toml
+├── .github/workflows/            # CI checks (ci.yml)
+├── configs/policies/             # MinIO access policies (ingestion, transform, publishing, analytics)
+├── env/                          # per-stage .env files (git-ignored) and .example templates
+├── scripts/                      # first-time MinIO setup (admin)
+├── tests/                        # unit tests and MinIO access tests used by CI
 ├── notebooks/                    # bronze and silver experiments
 ├── docs/
 │   ├── EU CAP subsidy lakehouse architecture design.md  # architecture design
-│ └── slides/                   # findings deck (PPTX)
+│   └── slides/                   # findings deck (PPTX)
 └── src/
     ├── utils/                    # config, logger, MinIO client
     └── pipelines/
@@ -110,21 +134,20 @@ erDiagram
         ├── transformation/       # bronze to silver
         ├── publishing/           # MinIO Silver to Databricks landing Volume
         └── eu_cap_lakehouse/     # Databricks code
+            ├── databricks.yml    # bundle: two pipelines and the job
             ├── silver/           # Pipeline A: Auto Loader ingestion
             ├── gold/             # Pipeline B: registry, crosswalk, dimensions, fact
             ├── job_task/         # reconciliation SQL
             ├── validate_crosswalk.py  # crosswalk validator
             └── EU CAP Subsidy Dashboard.lvdash.json  # dashboard export
 ```
-
 ## How to run
 
 ### Prerequisites
 Docker Desktop, a Databricks workspace (developed on the Free Edition), and a Databricks access token. Real keys and the token live in `env/.env.*`, which is excluded from Git.
 
-### 1. Local lakehouse (MinIO managed by Silo )
-0. Download the Spark jars (once). The Spark image needs four jar files that are not stored in Git (they are large and git-ignored), so on a fresh clone `docker build` fails on the first `COPY` until they exist. Download them before the first `docker compose up`:
-
+### 1. Local lakehouse (MinIO-compatible storage: Silo)
+MinIO removed its container images from Docker Hub in 2026, so the lakehouse runs on **Silo**, a community fork of MinIO that keeps the same S3 API, `MINIO_*` settings and data format. It is a single-maintainer project (see Limitations). The image is set in `docker-compose.yml`.
    ```
    mkdir -p jars
    curl -fL -o hadoop-aws.jar \
@@ -141,37 +164,37 @@ Docker Desktop, a Databricks workspace (developed on the Free Edition), and a Da
 1. Start the infrastructure: `docker compose up -d`
 2. Create the MinIO buckets and users:
    `docker compose -f docker-compose.admin.yml run --rm admin-job python3 scripts/setup_minio.py`
-3. Create the access policies with the MinIO client:
+3. Create the access policies and users with the MinIO admin client (`mcli`, from the `pgsty/mc` release):
    ```
-   docker run --rm -it --network lakehouse-net -v ${PWD}:/work --entrypoint=/bin/sh minio/mcli
-   mcli alias set local http://lakehouse-minio:9000 <admin-user> <admin-password>
-   mcli admin policy create local ingestion-policy /work/configs/policies/ingestion-policy.json
-   mcli admin policy create local transformation-policy /work/configs/policies/transform-policy.json
-   mcli admin policy create local publishing-policy /work/configs/policies/publishing-policy.json
-   mcli admin policy create local analytics-policy /work/configs/policies/analytics-policy.json
+   curl -fL -o mcli.deb https://github.com/pgsty/mc/releases/download/RELEASE.2026-10-26T00-00-00Z/mcli_20261026000000.0.0_amd64.deb
+   sudo apt install ./mcli.deb
+   mcli alias set local http://localhost:9010 <admin-user> <admin-password>
+   mcli admin policy create local ingestion-policy configs/policies/ingestion-policy.json
+   mcli admin policy create local transformation-policy configs/policies/transform-policy.json
+   mcli admin policy create local publishing-policy configs/policies/publishing-policy.json
+   mcli admin policy create local analytics-policy configs/policies/analytics-policy.json
    mcli admin user add local ingestion-user <password>
-   mcli admin policy attach local ingestion-policy --user ingestion-user
    mcli admin user add local transform-user <password>
-   mcli admin policy attach local transformation-policy --user transform-user
    mcli admin user add local publishing-user <password>
+   mcli admin user add local analytics-user <password>
+   mcli admin policy attach local ingestion-policy --user ingestion-user
+   mcli admin policy attach local transformation-policy --user transform-user
    mcli admin policy attach local publishing-policy --user publishing-user
-   mcli admin policy add local analytics-user <password>
    mcli admin policy attach local analytics-policy --user analytics-user
-
    ```
-4. Optional: check Spark with MinIO and the access policies: `docker compose -f docker-compose.test.yml up`
-5. Download, stage and ingest:
+   Port 9010 is the host port for the MinIO API (`MINIO_API_PORT`). Run the commands from the repository root. The user names are examples; use the values you put in the matching `env/.env.<stage>` files.
+
+   
+5. Optional: check Spark with MinIO and the access policies: `docker compose -f docker-compose.test.yml up`
+6. Download, stage and ingest:
    ```
    docker compose -f docker-compose.ingestion.yml run --rm ingestion-job bash
    python3 src/pipelines/ingestion/download_and_stage.py
    python3 src/pipelines/ingestion/ingestion_pipeline.py
    ```
-6. Raw to Bronze to Silver:
-   ```
-   docker compose -f docker-compose.transform.yml run --rm transform-job bash
-   python3 src/pipelines/transformation/bronze_to_silver_transformer.py
-   ```
-7. Notebooks (optional): `docker compose -f docker-compose.notebook.yml up -d`, find the token with `docker logs notebook-job`, and open port 8899. For the analytics notebook, set `HOST_NAME=spark-test-analytics`, `NOTEBOOK_ENV_FILE=./env/.env.analytivs`, `ENV_PATH=/opt/spark-app/env/.env.admin` and `STAGE=analytics` before `docker compose -f docker-compose.notebook.yml up -d`.
+7. Notebooks (optional): each notebook runs as one stage, with that stage's env file and MinIO user. The bronze notebook uses `transform`; the silver notebook uses `analytics`. Start one with `docker compose -f docker-compose.notebook.yml up -d` after setting, for the silver notebook: `HOST_NAME=spark-test-analytics`, `NOTEBOOK_ENV_FILE=./env/.env.analytics`, `ENV_PATH=/opt/spark-app/env/.env.analytics` and `STAGE=analytics`. Find the token with `docker logs notebook-job` and open port 8899.
+
+8. Notebooks (optional): `docker compose -f docker-compose.notebook.yml up -d`, find the token with `docker logs notebook-job`, and open port 8899. For the analytics notebook, set `HOST_NAME=spark-test-analytics`, `NOTEBOOK_ENV_FILE=./env/.env.analytivs`, `ENV_PATH=/opt/spark-app/env/.env.admin` and `STAGE=analytics` before `docker compose -f docker-compose.notebook.yml up -d`.
 
 ### 2. Publish Silver to Databricks
 1. Put `DATABRICKS_HOST`, `DATABRICKS_TOKEN` and `DATABRICKS_VOLUME_PATH` in `env/.env.publisher`.
@@ -186,16 +209,28 @@ Docker Desktop, a Databricks workspace (developed on the Free Edition), and a Da
 
 The publisher copies the files for that dataset to the landing Volume (`<COUNTRY>/<YEAR>_SILVER/`) and then checks every file name and size. It refuses to publish into a folder that already has files, and never starts a pipeline. `--force` only repairs a partial upload. Auto Loader does not reprocess changed files, so a correction must be a new file.
 
-### 3. Databricks pipelines
+### 3. Databricks pipelines and job
+The two pipelines and the Job are defined in `src/pipelines/eu_cap_lakehouse/databricks.yml` (a Declarative Automation Bundle).
 1. Create the catalog objects: schemas `silver`, `gold` and `reporting` in `eu_cap_subsidy`, and the Volume `silver_landing` in `silver`.
-2. Create two triggered pipelines:
-   - **Pipeline A**: source `src/pipelines/eu_cap_lakehouse/silver/silver_ingestion.py`, default schema `silver`.
-   - **Pipeline B**: source folder `src/pipelines/eu_cap_lakehouse/gold`, default schema `gold`.
-3. Create one Job with four tasks in order: Silver ingestion, `reconcile_landing_to_silver.sql`, Gold, `reconcile_gold_against_silver.sql`.
-4. Run the Job and read both reconciliation results.
-5. Create the reporting views, then import the dashboard from `EU CAP Subsidy Dashboard.lvdash.json` in the pipeline folder.
+2. From the publisher container, validate and deploy:
+   ```
+   docker exec -it -w /opt/src/pipelines/eu_cap_lakehouse publisher-job bash
+   databricks bundle validate
+   databricks bundle deploy --fail-on-active-runs
+   ```
+   In a workspace that already has these resources, link them first with `databricks bundle deployment bind <resource-key> <id>` and read `databricks bundle plan` before deploying.
+3. Run the Job from the Databricks UI and read both reconciliation results. Deploying never starts it.
+4. Create the reporting views, then import the dashboard from `EU CAP Subsidy Dashboard.lvdash.json`.
+
+After a deploy, the pipelines run from the bundle's copy of the code in the workspace and the Job is locked against UI edits. Change the code in Git and redeploy.
 
 Interface labels in Databricks change often; follow the intent of each step rather than exact button names.
+
+## CI and CD
+
+**CI** (`.github/workflows/ci.yml`) runs on every pull request and every push to `main`: lint, unit tests, registry and crosswalk validation, Docker Compose validation, a build of the publisher image, an integration test that starts MinIO (Silo) and checks that each stage's user can do its job and nothing more, and a secret scan. Nothing in CI touches Databricks.
+
+**CD** is manual. A maintainer runs the `cd` workflow from `main`, approves it in the protected `production` environment, and it validates and deploys the bundle. It never starts the Job and never destroys anything.
 
 ## Data quality and reconciliation
 
@@ -223,6 +258,9 @@ These are descriptive statistics on reported payments. They are not a measure of
 - Disclosure rules and thresholds differ by country, and no per-hectare or farm-size normalisation is possible.
 - Municipalities are not comparable across countries.
 - No per-hectare analysis yet: farm area per beneficiary is not in the data.
+- MinIO's own images are no longer published; the project uses Silo, a community fork maintained mainly by one developer.
+- Databricks Free Edition has no service principals or other users, so CD uses a personal access token held in a protected GitHub environment, and access separation between Silver and Gold is a design, not an enforced setting.
+- Pipelines and the Job are managed by the bundle; edits made in the Databricks UI will be overwritten by the next deploy.
  
 ## Documents
 
