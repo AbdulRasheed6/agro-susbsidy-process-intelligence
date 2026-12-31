@@ -5,8 +5,7 @@ bundle:
 variables:
   warehouse_id:
     description: SQL warehouse that runs the two reconciliation tasks
-    default: b6b12384c41fbf46
-
+    default: b6b12384c41fbf46  # pragma: allowlist secret
 targets:
   prod:
     default: true
