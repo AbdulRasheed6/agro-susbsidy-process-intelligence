@@ -1,0 +1,75 @@
+
+bundle:
+  name: eu_cap_lakehouse
+
+variables:
+  warehouse_id:
+    description: SQL warehouse that runs the two reconciliation tasks
+    default: b6b12384c41fbf46
+
+targets:
+  prod:
+    default: true
+
+permissions:
+  - user_name: abdulrasheedolaolu@gmail.com
+    level: CAN_MANAGE
+
+resources:
+  pipelines:
+    eu_cap_subsidy_pipeline:
+      name: eu_cap_subsidy_pipeline
+      catalog: eu_cap_subsidy
+      schema: silver
+      serverless: true
+      photon: true
+      channel: CURRENT
+      root_path: .
+      libraries:
+        - glob:
+            include: silver/**
+
+    eu_cap_subsidy_gold_pipeline:
+      name: eu_cap_subsidy_gold_pipeline
+      catalog: eu_cap_subsidy
+      schema: gold
+      serverless: true
+      photon: true
+      channel: CURRENT
+      root_path: .
+      libraries:
+        - glob:
+            include: gold/**
+
+  jobs:
+    eu_cap_subsidy_job:
+      name: eu_cap_subsidy_job
+      queue:
+        enabled: true
+      performance_target: PERFORMANCE_OPTIMIZED
+      tasks:
+        - task_key: Silver_ingestion
+          pipeline_task:
+            pipeline_id: ${resources.pipelines.eu_cap_subsidy_pipeline.id}
+
+        - task_key: reconcile_landing_to_silver
+          depends_on:
+            - task_key: Silver_ingestion
+          sql_task:
+            warehouse_id: ${var.warehouse_id}
+            file:
+              path: job_task/reconcile_landing_to_silver.sql
+
+        - task_key: Gold
+          depends_on:
+            - task_key: reconcile_landing_to_silver
+          pipeline_task:
+            pipeline_id: ${resources.pipelines.eu_cap_subsidy_gold_pipeline.id}
+
+        - task_key: reconcile_against_raw_silver
+          depends_on:
+            - task_key: Gold
+          sql_task:
+            warehouse_id: ${var.warehouse_id}
+            file:
+              path: job_task/reconcile_gold_against_silver.sql
