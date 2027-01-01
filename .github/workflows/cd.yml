@@ -1,7 +1,7 @@
 name: cd
 
 # Manual only. Nothing deploys unless you press "Run workflow" and then approve
-# the run in the protected "production" environment.
+
 on:
   workflow_dispatch:
 
