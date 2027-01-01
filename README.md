@@ -1,3 +1,4 @@
+
 # EU CAP Subsidy Allocation Intelligence
 
 *Building a data platform to understand how European agricultural subsidies are distributed.*
@@ -144,6 +145,66 @@ erDiagram
             ├── validate_crosswalk.py  # crosswalk validator
             └── EU CAP Subsidy Dashboard.lvdash.json  # dashboard export
 ```
+## Quick start
+
+Run commands from the repository root. See [How to run](#how-to-run) for detailed prerequisites, environment configuration and setup instructions.
+
+```bash
+# 1. Create the Python environment and run development checks
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements-dev.txt
+ruff check . && pytest -q
+
+# 2. Configure stage-specific environment files
+# Create and populate the required files under env/
+# See the environment configuration section.
+
+# 3. Start object storage and initialise MinIO-compatible storage
+docker compose up -d minio
+# Create buckets, stage-specific users and policies.
+# See the MinIO setup section.
+
+# 4. Ingest source datasets: Raw -> Bronze
+docker compose -f docker-compose.ingestion.yml up -d
+docker exec -it ingestion-job bash
+
+python src/pipelines/ingestion/download_and_stage.py
+python src/pipelines/ingestion/ingestion_pipeline.py
+exit
+
+# 5. Transform Bronze -> Silver
+docker compose -f docker-compose.transform.yml up -d
+docker exec -it transform-job bash
+
+python src/pipelines/transformation/bronze_to_silver_transformer.py
+exit
+
+# 6. Publish Silver Parquet to the Databricks landing Volume
+docker compose -f src/pipelines/publishing/docker-compose.yml up -d
+docker exec -it publisher-job bash
+
+# One dataset per run. Repeat for IRELAND_2024, SPAIN_2023, SPAIN_2024,
+# GERMANY_2023 and GERMANY_2024. A dataset already in the Volume is never
+# overwritten, so re-publishing it fails by design.
+python -m src.pipelines.publishing.silver_publisher IRELAND_2023
+
+# 7. Validate and deploy the Databricks bundle
+# Still inside the publisher container. Requires the Databricks CLI profile
+# set up for this container (see the Databricks section). If the pipelines and
+# Job already exist in your workspace, bind them first (see the bundle section).
+cd /opt/src/pipelines/eu_cap_lakehouse
+
+databricks bundle validate
+databricks bundle deploy --fail-on-active-runs
+exit
+```
+
+After deployment, start the Databricks orchestration Job manually from the Workflows page and inspect its execution and reconciliation results. Bundle deployment does not start the Job.
+
+For subsequent changes, open a pull request and let CI run. After merging to `main`, manually trigger the `cd` workflow in GitHub Actions and approve the protected `production` deployment.
+
+
 ## How to run
 
 ### Prerequisites
