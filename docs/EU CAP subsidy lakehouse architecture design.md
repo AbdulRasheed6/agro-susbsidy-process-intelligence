@@ -17,7 +17,7 @@ Design principles:
 - **Triggered, not continuous.** Pipelines run on demand inside one Lakeflow Job; the publisher never starts them.
 
 - **Least privilege per stage.** Each MinIO stage (ingestion, transform, publishing, analytics) has its own user and policy; admin is used only for first-time setup.
-- **Everything deployable lives in Git.** CI checks every change; the Databricks pipelines and Job are deployed from a bundle, and deployment is manual and approval-gated.
+- **Everything deployable lives in Git.** CI checks every change; Databricks pipelines and the orchestration Job are deployed from a bundle. Production deployment is manual, approval-gated and successfully tested through GitHub Actions.
   
 - **No external stores inside Databricks code.** No MinIO, S3A, Kafka or JDBC reads from pipeline code; data arrives only through the landing Volume.
 - **Secrets stay out of Git and image layers.**
@@ -70,14 +70,16 @@ The publisher writes into a per-country folder because Auto Loader reads each co
 
 ## Dimensional model (Kimball star schema)
 
-The Gold layer is a Kimball-style star: one fact table at payment grain, two conformed dimensions shared by all three countries, and a quarantine table that mirrors the fact.
+The Gold layer is a Kimball-style star: one aggregated subsidy fact table, two conformed dimensions shared by all three countries, and a quarantine table that retains excluded source records with their rejection reasons.
 
 **Grain.** One row per beneficiary, scheme, municipality, country and year.
 
 | Table | Type | Rows | Key columns and contents |
 | --- | --- | --- | --- |
-| `fact_subsidy` | Fact | 7,186,691 | Beneficiary key, scheme key; degenerate attributes: dataset id, country, year, municipality; additive measures: EAGF amount, EAFRD amount, national co-funding amount (decimal 18,3). Net = the sum of the three; negatives preserved |
+| `fact_subsidy` | Fact | 7,186,691 | Fact key, beneficiary key, scheme key; grain attributes: country, year, municipality; additive measures: total EAGF income support, total EAFRD income support and national co-funding amount (decimal 18,3); `payment_count` records the number of aggregated source rows. Net = the sum of the three amounts; negatives preserved |
+
 | `dim_scheme` | Conformed dimension | 68 | Canonical intervention code, description, `level_1`, `level_2`, `is_agricultural_support`, `is_legacy`, `replaced_by`. Built from the registry, not from data |
+
 | `dim_beneficiary` | Conformed dimension | 1,184,373 | Surrogate key; country; normalised name (upper-cased, trimmed, whitespace collapsed). An analytical identity, not a legal entity |
 | `fact_subsidy_quarantine` | Quarantine fact | 0 | Rows whose intervention code has no canonical mapping, with the reason |
 
@@ -144,9 +146,9 @@ CI starts MinIO, creates the ingestion, transform and publishing users from the 
 | --- | --- | --- |
 | CI (every pull request and push to `main`) | Lint, unit tests, registry and crosswalk validation, Docker Compose validation, publisher image build, MinIO access test, secret scan | Implemented |
 | Bundle | `databricks.yml` defines Pipeline A, Pipeline B and `eu_cap_subsidy_job`; validated and deployed | Implemented, first deploy done |
-| CD | Manual workflow from `main`, approval in a protected `production` environment, then `bundle validate` and `bundle deploy --fail-on-active-runs`. It never starts the Job and never destroys anything | Planned |
+| CD | Manual workflow from `main`, approval in a protected `production` environment, then `bundle validate` and `bundle deploy --fail-on-active-runs`. It never starts the Job and never destroys anything | Implemented and successfully tested |
 
-CI touches no Databricks resources and needs no secrets. CD uses a personal access token because Free Edition has no service principals. The token lives only in the protected environment and has a short lifetime.
+CI touches no Databricks resources and needs no secrets. CD uses a personal access token because Free Edition has no service principals. The token lives only in the protected environment .
 
 ## Open items, assumptions and unverified
 
@@ -160,6 +162,6 @@ CI touches no Databricks resources and needs no secrets. CD uses a personal acce
 | Publisher MinIO prefix layout | Resolved: COUNTRY/YEAR\_SILVER/ in the silver bucket |
 | Databricks CLI device-code login on Free Edition | Device-code login is unavailable on Free Edition; a personal access token is used |
 | Reporting view names and the dashboard | Built by Genie Code; listing reviewed&#32; |
-| CD workflow and protected environment | Not yet enabled |
+| CD workflow and protected environment | Enabled; manual production deployment successfully tested |
 | Unity Catalog grants by group | Design only; Free Edition has no other users or groups |
 | Silo | Community fork with one main maintainer; image tag to be pinned |
