@@ -21,7 +21,7 @@ Not in scope: judging policy effectiveness or fairness, or simulating alternativ
 
 ### Coverage and status
 - **Data:** Spain, Germany and Ireland, 2023 and 2024. The design accepts further years and countries.
-- **Status:** ingestion, standardisation, the Gold model, reconciliation, the dashboard and the findings deck are built. The Databricks pipelines are deployed from a bundle, and CI checks every change. Manual, approval-gated CD is the remaining piece.
+- **Status:** ingestion, standardisation, the Gold model, reconciliation, the dashboard and the findings deck are built. The Databricks pipelines are deployed from a bundle, and CI checks every change. Manual, and manual, approval-gated CD has been successfully tested through GitHub Actions.
   
 **Contents:** [Problem](#problem-statement) · [Architecture](#architecture) · [Data model](#data-model) · [Repository layout](#repository-layout) · [How to run](#how-to-run) · [Data quality](#data-quality-and-reconciliation) · [Results](#results) · [Limitations](#limitations) · [Documents](#documents)
 
@@ -43,7 +43,7 @@ As published, the files cannot answer simple policy questions: where did the mon
 - A **publisher** that copies finished Silver datasets into a Databricks landing Volume, with size verification and a refusal to overwrite.
 - **Databricks** Lakeflow Spark Declarative Pipelines: Silver (Auto Loader, one table per country) and Gold (Kimball star schema), orchestrated by one Job with reconciliation checks.
 - 15 governed reporting views, an AI/BI dashboard, and a findings deck.
-- **Stack:** Python; MinIO-compatible object storage (Silo) in Docker; Apache Spark and Delta Lake; Databricks Lakeflow Spark Declarative Pipelines with Auto Loader; a Declarative Automation Bundle for the pipelines and Job; GitHub Actions for CI.
+- **Stack:** Python; MinIO-compatible object storage (Silo) in Docker; Apache Spark and Delta Lake; Databricks Lakeflow Spark Declarative Pipelines with Auto Loader; a Declarative Automation Bundle for the pipelines and Job; GitHub Actions for CI and approval-gated CD
 
 ## Architecture
 
