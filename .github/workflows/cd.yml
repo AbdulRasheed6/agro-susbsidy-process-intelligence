@@ -1,0 +1,38 @@
+name: cd
+
+# Manual only. Nothing deploys unless you press "Run workflow" and then approve
+# the run in the protected "production" environment.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cd-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: production
+    defaults:
+      run:
+        working-directory: src/pipelines/eu_cap_lakehouse
+    env:
+      DATABRICKS_HOST: ${{ secrets.DATABRICKS_HOST }}
+      DATABRICKS_TOKEN: ${{ secrets.DATABRICKS_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Only deploy what is on main
+        run: test "$GITHUB_REF" = "refs/heads/main"
+      - uses: databricks/setup-cli@main
+        with:
+          version: 1.23.0
+      - name: Validate the bundle
+        run: databricks bundle validate
+      - name: Deploy (refuses while the job or a pipeline is running)
+        run: databricks bundle deploy --fail-on-active-runs
+      - name: Show what is deployed
+        run: databricks bundle summary
