@@ -76,22 +76,24 @@ Check 1 compares landing with Silver plus quarantine. Check 2 compares Silver wi
 
 ## Data model
 
-Kimball star schema, one fact table at payment grain: beneficiary, scheme, municipality, country, year.
+Kimball star schema. The fact table is aggregated at beneficiary, scheme, municipality, country and year grain. Multiple source payment records at this grain are aggregated, with their amounts summed and their number retained in `payment_count`.
 
 ```mermaid
 erDiagram
   dim_beneficiary ||--o{ fact_subsidy : "beneficiary key"
   dim_scheme ||--o{ fact_subsidy : "scheme key"
   dim_scheme ||--o{ fact_subsidy_quarantine : "none mapped"
-  fact_subsidy {
+    fact_subsidy {
+    bigint fact_subsidy_key
     bigint beneficiary_key
     bigint scheme_key
     string country
     int year
     string municipality
-    decimal eagf_amount
-    decimal eafrd_amount
+    decimal total_eagf_income_support
+    decimal total_eafrd_income_support
     decimal national_cofunding_amount
+    bigint payment_count
   }
   dim_beneficiary {
     bigint beneficiary_key
@@ -119,7 +121,7 @@ erDiagram
 .
 ├── README.md
 ├── Dockerfile, docker-compose*.yml, requirements*.txt, pyproject.toml
-├── .github/workflows/            # CI checks (ci.yml)
+├── .github/workflows/            # CI and CD workflows (ci.yml, cd.yml)
 ├── configs/policies/             # MinIO access policies (ingestion, transform, publishing, analytics)
 ├── env/                          # per-stage .env files (git-ignored) and .example templates
 ├── scripts/                      # first-time MinIO setup (admin)
@@ -195,7 +197,7 @@ MinIO removed its container images from Docker Hub in 2026, so the lakehouse run
    ```
 7. Notebooks (optional): each notebook runs as one stage, with that stage's env file and MinIO user. The bronze notebook uses `transform`; the silver notebook uses `analytics`. Start one with `docker compose -f docker-compose.notebook.yml up -d` after setting, for the silver notebook: `HOST_NAME=spark-test-analytics`, `NOTEBOOK_ENV_FILE=./env/.env.analytics`, `ENV_PATH=/opt/spark-app/env/.env.analytics` and `STAGE=analytics`. Find the token with `docker logs notebook-job` and open port 8899.
 
-8. Notebooks (optional): `docker compose -f docker-compose.notebook.yml up -d`, find the token with `docker logs notebook-job`, and open port 8899. For the analytics notebook, set `HOST_NAME=spark-test-analytics`, `NOTEBOOK_ENV_FILE=./env/.env.analytivs`, `ENV_PATH=/opt/spark-app/env/.env.admin` and `STAGE=analytics` before `docker compose -f docker-compose.notebook.yml up -d`.
+8. Notebooks (optional): `docker compose -f docker-compose.notebook.yml up -d`, find the token with `docker logs notebook-job`, and open port 8899. For the analytics notebook, set `HOST_NAME=spark-test-analytics`, `NOTEBOOK_ENV_FILE=./env/.env.analytics`, `ENV_PATH=/opt/spark-app/env/.env.admin` and `STAGE=analytics` before `docker compose -f docker-compose.notebook.yml up -d`.
 
 ### 2. Publish Silver to Databricks
 1. Put `DATABRICKS_HOST`, `DATABRICKS_TOKEN` and `DATABRICKS_VOLUME_PATH` in `env/.env.publisher`.
